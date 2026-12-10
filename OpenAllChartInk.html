@@ -4,9 +4,7 @@
 <body style="background-color:powderblue;" background="img/background.png">
 -->
 <body style="background-color:powderblue;">
-<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.2.1/jquery.min.js"></script>
 <p style="font-size:110%;"> Enter Text : <input type="text" id="stockTicker">
-52W High: <input type="checkbox" id="52WNewHighFromNSE">
 Text Seperated by Space: <input type="checkbox" id="txtSeperatorSpace">
 <button type="button" id="openChart">Open ChartInk links</button>
 <button type="button" onclick="startOverFunction()">Start Over</button>
@@ -14,103 +12,145 @@ Number of charts to open per click : <input type="text" id="stocksToOpenPerClick
 Start Index : <input type="text" id="startIndex" spellcheck="false">
 </p>
 
+<div style="background:#fff;border:1px solid #6aa;border-radius:8px;padding:10px 14px;margin:10px 0;max-width:820px;">
+<b>Today's NSE 52-week highs</b>
+&nbsp; <button type="button" id="get52w">Get today's 52W highs</button>
+<div id="nseStatus" style="margin-top:6px;color:#0b3d91;"></div>
+<details style="margin-top:6px;">
+<summary>One-time setup: the bookmark</summary>
+<ol style="margin:6px 0 0 0;">
+<li>Show the bookmarks bar if it is hidden (Chrome: Cmd+Shift+B).</li>
+<li>Drag this button onto the bookmarks bar:
+<a id="bmLink" href="#" style="font-weight:bold;background:#0b3d91;color:#fff;padding:3px 10px;border-radius:5px;text-decoration:none;">NSE 52W &rarr; Tool page</a></li>
+<li>If you added the earlier "NSE 52W &rarr; ChartInk" bookmark, you can delete it.</li>
+</ol>
+</details>
+</div>
+
+<div id="statusBox" style="background:#fff;border-left:5px solid #0b3d91;border-radius:6px;padding:8px 12px;margin:10px 0;max-width:820px;font-size:110%;">
+<span id="messageProcessedStocksStats">Paste a list or get today's 52W highs, then click Open ChartInk links.</span>
+</div>
 <p id="messageProcessedStocks"></p>
-<p id="messageProcessedStocksStats"></p>
 <center> <img src="img/background.png" alt="Background pic" > </center>
 <script>
 
-totalStocks = 0;
-processedStocks = 0;
-copyTextNow = 1;
+var NSE_52W_PAGE = "https://www.nseindia.com/market-data/52-week-high-equity-market";
+var processedStocks = 0;
 var strStockProcessed = "";
-var messageProcessedStocks = document.getElementById("messageProcessedStocks")
+var lastListKey = "";
+var messageProcessedStocks = document.getElementById("messageProcessedStocks");
 var messageProcessedStocksStats = document.getElementById("messageProcessedStocksStats");
-document.getElementById("stocksToOpenPerClick").value = 5;
+var nseStatus = document.getElementById("nseStatus");
+var txtSeperatorSpace = document.getElementById("txtSeperatorSpace");
+document.getElementById("stocksToOpenPerClick").value = 15;
 document.getElementById("startIndex").value = 0;
-NewHighFromNSE = document.getElementById("52WNewHighFromNSE");
-txtSeperatorSpace = document.getElementById("txtSeperatorSpace");
-NewHighFromNSE.checked = true;
+txtSeperatorSpace.checked = true;
 
-function startOverFunction() {	
-	totalStocks = 0;
+// ---- Reading the ticker list ----
+// Splits on the chosen separator and ignores empty entries, so extra or
+// trailing spaces/commas never open a broken chart
+function getStocks() {
+	var text = document.getElementById("stockTicker").value;
+	var parts = txtSeperatorSpace.checked ? text.split(/\s+/) : text.split(",");
+	return parts.map(function (s) { return s.replace(/"/g, "").trim(); })
+		.filter(function (s) { return s.length > 0; });
+}
+
+function setStatus(html) {
+	messageProcessedStocksStats.innerHTML = html;
+}
+
+function startOverFunction() {
 	processedStocks = 0;
+	strStockProcessed = "";
+	lastListKey = getStocks().join(" ");
 	messageProcessedStocks.innerHTML = "";
-	strStockProcessed ="";
-	messageProcessedStocksStats.innerHTML = "Total stocks: " + totalStocks + " Processed: " + processedStocks
-	copyTextNow = 1;
+	var n = getStocks().length;
+	setStatus(n ? n + " stocks ready. Click <b>Open ChartInk links</b> to start."
+	            : "Paste a list or get today's 52W highs, then click Open ChartInk links.");
 }
 
-function openPage(stock){
-	var text = "http://chartink.com/stocks/" + stock + ".html";
-	text = text.replace (/"/g,"");
-	text = text.replace (/ /g,"");
-	console.log(text);
-	window.open(text);
+function openPage(stock) {
+	window.open("https://chartink.com/stocks/" + encodeURIComponent(stock) + ".html");
 }
 
-$(document).ready(function() {
-	$("#openChart").click(function() {
-		var NewHighFromNSE = document.getElementById("52WNewHighFromNSE");
-		if (copyTextNow == 1) {
-			var stocks_list = document.getElementById("stockTicker").value;
-		}
-			
-		var stocksToOpenPerClick = document.getElementById("stocksToOpenPerClick").value;
-		index = document.getElementById("startIndex").value;
-		messageProcessedStocks.innerHTML = strStockProcessed;
-		
-		if (processedStocks == 0) {
-			debugger;
-			processedStocks = parseInt(index);
-		}
-		
-		if (NewHighFromNSE.checked == true) {
-			$.getJSON("https://www.nseindia.com/products/dynaContent/equities/equities/json/online52NewHigh.json", function(result){
-				debugger
-				$.each(result, function(j, field) {
-					if (j == "data") {
-						totalStocks = field.length
-						for (i = processedStocks ; i < totalStocks ; i++ ) {
-							strStockProcessed += field[i].symbol;
-							strStockProcessed += ", ";
-							messageProcessedStocks.innerHTML = strStockProcessed;
-							processedStocks += 1
-							messageProcessedStocksStats.innerHTML = "Total stocks: " + totalStocks + " Processed: " + processedStocks
-							openPage(field[i].symbol)
-							if (processedStocks % stocksToOpenPerClick == 0) {
-								debugger
-								break;
-							}
-						}
-						debugger
-					}
-				});
-			});
-			
-		} else {
-			debugger;
-			var stocks_list = document.getElementById("stockTicker").value;
-			txtSeperatorSpace = document.getElementById("txtSeperatorSpace");
-			if(txtSeperatorSpace.checked == true) {
-				seperator = " ";
-			} else {
-				seperator = ",";
-			}
-			var stocks = stocks_list.split(seperator)
-			totalStocks = stocks.length - 1;
-			for (i = processedStocks ; i < stocks.length -1; i++) {
-				debugger;
-				strStockProcessed += stocks[i];
-				strStockProcessed += ", ";
-				openPage(stocks[i]);
-				processedStocks += 1
-				if (processedStocks % stocksToOpenPerClick == 0)
-					break;
-			}
-			messageProcessedStocks.innerHTML = strStockProcessed;
-		}
-		messageProcessedStocksStats.innerHTML = "Total stocks: " + totalStocks + " Processed: " + processedStocks
+// ---- Opening charts in batches ----
+document.getElementById("openChart").addEventListener("click", function () {
+	var stocks = getStocks();
+	var total = stocks.length;
+	if (total == 0) {
+		setStatus("The ticker box is empty. Paste a list or click <b>Get today's 52W highs</b>.");
+		return;
+	}
+	var key = stocks.join(" ");
+	if (key !== lastListKey) {
+		// The list changed since the last click: start from the beginning
+		processedStocks = 0;
+		strStockProcessed = "";
+		lastListKey = key;
+	}
+	var perClick = parseInt(document.getElementById("stocksToOpenPerClick").value, 10);
+	if (!(perClick > 0)) perClick = 15;
+	if (processedStocks == 0) {
+		var start = parseInt(document.getElementById("startIndex").value, 10);
+		processedStocks = (start > 0) ? start : 0;
+	}
+	if (processedStocks >= total) {
+		setStatus("<b>All done:</b> all " + total + " charts have been opened. Click <b>Start Over</b> to go again.");
+		return;
+	}
+	var batch = stocks.slice(processedStocks, processedStocks + perClick);
+	batch.forEach(function (s) {
+		openPage(s);
+		strStockProcessed += s + ", ";
 	});
+	processedStocks += batch.length;
+	messageProcessedStocks.innerHTML = "<b>Opened so far:</b> " + strStockProcessed;
+	var left = total - processedStocks;
+	if (left > 0) {
+		setStatus("Opened <b>" + processedStocks + " of " + total + "</b> (" + left + " left). This click: " +
+			batch.length + " (" + batch.join(", ") + ").<br>Next up: <b>" + stocks[processedStocks] +
+			"</b>. Click <b>Open ChartInk links</b> for the next " + Math.min(perClick, left) + ".");
+	} else {
+		setStatus("<b>All done:</b> opened all " + total + " charts. This click: " + batch.length +
+			" (" + batch.join(", ") + ").");
+	}
+	if (batch.length > 1) {
+		setStatus(messageProcessedStocksStats.innerHTML +
+			"<br><small>Only one tab opened? Allow pop-ups for this page in Chrome, then click Start Over.</small>");
+	}
+});
+
+// ---- Getting today's 52W highs from NSE ----
+document.getElementById("get52w").addEventListener("click", function () {
+	var w = window.open(NSE_52W_PAGE, "_blank");
+	if (!w) {
+		nseStatus.innerHTML = "Chrome blocked the NSE tab. Allow pop-ups for this page and click the button again.";
+		return;
+	}
+	nseStatus.innerHTML = "NSE page opened in a new tab. When it has loaded, click the <b>NSE 52W &rarr; Tool page</b> bookmark on it.";
+});
+
+window.addEventListener("message", function (e) {
+	if (!/(^|\.)nseindia\.(in|com)$/.test(new URL(e.origin).hostname)) return;
+	var d = e.data;
+	if (!d || d.type !== "nse52wList" || !Array.isArray(d.list)) return;
+	var list = d.list.filter(function (s) { return typeof s === "string" && /^[A-Za-z0-9&._-]+$/.test(s); });
+	document.getElementById("stockTicker").value = list.join(" ");
+	txtSeperatorSpace.checked = true;
+	document.getElementById("startIndex").value = 0;
+	var t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+	nseStatus.innerHTML = "Loaded <b>" + list.length + "</b> 52-week-high stocks from NSE at " + t + ".";
+	startOverFunction();
+	window.focus();
+});
+
+// ---- The bookmark ----
+var bookmarkletCode = "(async () => {\n  const PAGE = 'https://www.nseindia.com/market-data/52-week-high-equity-market';\n  if (!/nseindia\\./.test(location.hostname) || location.pathname.indexOf('52-week-high') < 0) {\n    location.href = PAGE;\n    return;\n  }\n  const show = (msg) => {\n    let b = document.getElementById('nse52wToolBox');\n    if (!b) {\n      b = document.createElement('div');\n      b.id = 'nse52wToolBox';\n      b.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;background:#0b3d91;color:#fff;padding:12px 16px;border-radius:8px;font:14px/1.4 sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:340px;cursor:pointer';\n      b.title = 'Click to hide';\n      b.onclick = () => b.remove();\n      document.body.appendChild(b);\n    }\n    b.innerHTML = msg;\n  };\n  let list = [];\n  try {\n    const r = await fetch('/api/live-analysis-data-52weekhighstock', { credentials: 'include' });\n    const j = await r.json();\n    list = (j.data || []).map((d) => d.symbol);\n  } catch (e) {}\n  if (!list.length) {\n    list = [...document.querySelectorAll('a[href*=\"get-quotes/equity?symbol=\"]')]\n      .map((a) => new URL(a.href, location.href).searchParams.get('symbol'));\n  }\n  list = [...new Set(list.filter(Boolean))];\n  if (!list.length) {\n    show('No 52-week-high stocks found yet. Wait for the page to finish loading, then click the bookmark again.');\n    return;\n  }\n  if (window.opener && !window.opener.closed) {\n    window.opener.postMessage({ type: 'nse52wList', list: list }, '*');\n    show('Sent ' + list.length + ' stocks to your tool page. Closing this tab\u2026');\n    setTimeout(() => window.close(), 800);\n    return;\n  }\n  const text = list.join(' ');\n  let copied = false;\n  try { await navigator.clipboard.writeText(text); copied = true; } catch (e) {\n    try {\n      const t = document.createElement('textarea');\n      t.value = text; document.body.appendChild(t); t.select();\n      copied = document.execCommand('copy'); t.remove();\n    } catch (e2) {}\n  }\n  show('This tab was not opened from your tool page, so the list could not be sent back.<br><br>' +\n    (copied ? 'Copied ' + list.length + ' stocks to the clipboard instead: paste them into the ticker box.'\n            : 'Use the \"Get today\\'s 52W highs\" button on your tool page instead.'));\n})();\n";
+document.getElementById("bmLink").href = "javascript:void " + encodeURIComponent(bookmarkletCode);
+document.getElementById("bmLink").addEventListener("click", function (e) {
+	e.preventDefault();
+	nseStatus.innerHTML = "Drag the blue button to your bookmarks bar instead of clicking it.";
 });
 </script>
 </body>
