@@ -5,20 +5,25 @@
 <body style="background-color:powderblue;" background="img/background.png">
 -->
 <body style="background-color:powderblue;">
-<p style="font-size:110%;"> Enter Text : <input type="text" id="stockTicker">
-Text Seperated by Space: <input type="checkbox" id="txtSeperatorSpace">
-<button type="button" id="openChart">Open ChartInk links</button>
-<button type="button" onclick="startOverFunction()">Start Over</button>
-Number of charts to open per click : <input type="text" id="stocksToOpenPerClick" spellcheck="false">
-Start Index : <input type="text" id="startIndex" spellcheck="false">
-</p>
+<div id="actionBar" style="background:#fff;border:1px solid #6aa;border-radius:10px;padding:12px 14px;margin:10px 0;max-width:1100px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+<button type="button" id="get52w" style="background:#0F6E56;color:#fff;border:none;border-radius:8px;padding:10px 18px;font-size:16px;font-weight:bold;cursor:pointer;">1. Get today's 52W highs</button>
+<button type="button" id="openChart" style="background:#185FA5;color:#fff;border:none;border-radius:8px;padding:10px 18px;font-size:16px;font-weight:bold;cursor:pointer;">2. Open ChartInk links</button>
+<span id="progressShort" style="font-size:15px;color:#0b3d91;font-weight:bold;"></span>
+</div>
+<div id="nseStatus" style="margin:-4px 0 6px 4px;color:#0b3d91;max-width:1100px;"></div>
 
-<div style="background:#fff;border:1px solid #6aa;border-radius:8px;padding:10px 14px;margin:10px 0;max-width:820px;">
-<b>Today's NSE 52-week highs</b>
-&nbsp; <button type="button" id="get52w">Get today's 52W highs</button>
-<div id="nseStatus" style="margin-top:6px;color:#0b3d91;"></div>
-<details style="margin-top:6px;">
-<summary>One-time setup: the bookmark</summary>
+<div id="statusBox" style="background:#fff;border-left:5px solid #0b3d91;padding:8px 12px;margin:6px 0 10px 0;max-width:1100px;font-size:105%;">
+<span id="messageProcessedStocksStats">Paste a list or get today's 52W highs, then click Open ChartInk links.</span>
+</div>
+
+<div id="settingsRow" style="background:#fff;border:1px solid #c9d6ee;border-radius:8px;padding:8px 12px;margin:10px 0;max-width:1100px;font-size:90%;color:#333;line-height:2;">
+Stocks: <input type="text" id="stockTicker" size="50">
+&nbsp; Separated by space: <input type="checkbox" id="txtSeperatorSpace">
+&nbsp; Per click: <input type="text" id="stocksToOpenPerClick" size="3" spellcheck="false">
+&nbsp; Start index: <input type="text" id="startIndex" size="3" spellcheck="false">
+&nbsp; <button type="button" onclick="startOverFunction()">Start Over</button>
+<details style="margin-top:2px;line-height:1.5;">
+<summary>One-time setup: the NSE 52W bookmark</summary>
 <ol style="margin:6px 0 0 0;">
 <li>Show the bookmarks bar if it is hidden (Chrome: Cmd+Shift+B).</li>
 <li>Drag this button onto the bookmarks bar:
@@ -55,9 +60,6 @@ Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>, then click <b>Deplo
 </details>
 </div>
 
-<div id="statusBox" style="background:#fff;border-left:5px solid #0b3d91;border-radius:6px;padding:8px 12px;margin:10px 0;max-width:820px;font-size:110%;">
-<span id="messageProcessedStocksStats">Paste a list or get today's 52W highs, then click Open ChartInk links.</span>
-</div>
 <p id="messageProcessedStocks"></p>
 <center> <img src="img/background.png" alt="Background pic" > </center>
 <script>
@@ -86,6 +88,17 @@ function getStocks() {
 
 function setStatus(html) {
 	messageProcessedStocksStats.innerHTML = html;
+	updateProgressShort();
+}
+
+// Short progress next to the buttons, e.g. "Opened 30 of 87"
+function updateProgressShort() {
+	var total = getStocks().length;
+	var el = document.getElementById("progressShort");
+	if (!total) { el.textContent = ""; return; }
+	var done = Math.min(processedStocks, total);
+	el.textContent = done >= total ? "All " + total + " opened" :
+		(done > 0 ? "Opened " + done + " of " + total : total + " stocks ready");
 }
 
 function startOverFunction() {
@@ -345,6 +358,7 @@ document.getElementById("listsApiSave").addEventListener("click", function () {
 	});
 });
 
+document.getElementById("stockTicker").addEventListener("input", updateProgressShort);
 document.getElementById("listsApiUrl").value = getListsApi();
 if (!getListsApi()) document.getElementById("listsSetup").open = true;
 updateAddBookmark();
