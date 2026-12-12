@@ -37,6 +37,7 @@ Stocks: <input type="text" id="stockTicker" size="50">
 <b style="font-size:115%;">My lists</b>
 &nbsp; <button type="button" id="listsRefresh">Refresh</button>
 <span id="listsStatus" style="margin-left:8px;color:#0b3d91;"></span>
+<div id="idsPending" style="display:none;margin-top:8px;padding:6px 10px;background:#fff8e1;border:1px solid #f0d58c;border-radius:6px;font-size:92%;"></div>
 <div id="listsColumns" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;"></div>
 <details id="listsSetup" style="margin-top:8px;">
 <summary>Setup: Google Sheet and the ★ Add to my list bookmark</summary>
@@ -65,6 +66,7 @@ Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>, then click <b>Deplo
 
 <p id="messageProcessedStocks"></p>
 <center> <img src="img/background.png" alt="Background pic" > </center>
+<script src="bs_ids.js"></script>
 <script>
 
 var NSE_52W_PAGE = "https://www.nseindia.com/market-data/52-week-high-equity-market";
@@ -322,21 +324,11 @@ window.addEventListener("focus", function () {
 });
 
 // ---- 📊 Fundamentals: open the stock on Business Standard ----
-var bsIds = null;
-function loadBsIds() {
-	if (bsIds) return Promise.resolve(bsIds);
-	return fetch("bs_company_ids.json").then(function (r) { return r.json(); })
-		.then(function (j) { bsIds = j; return j; }).catch(function () { bsIds = {}; return bsIds; });
-}
 function openFundamentals(symbol) {
 	// Open the tab now (while the click still counts), then point it at the right page
 	var w = window.open("about:blank", "_blank");
-	loadBsIds().then(function (t) {
-		if (t[symbol]) return String(t[symbol]);
-		return listsCall({ action: "getid", symbol: symbol }).then(function (r) { return r.id ? String(r.id) : null; }).catch(function () { return null; });
-	}).then(function (id) {
-		var url = id ? "https://www.business-standard.com/markets/" + symbol.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-share-price-" + id + ".html"
-			: "fundamentals.html?symbol=" + encodeURIComponent(symbol);
+	BsIds.lookup(symbol).then(function (id) {
+		var url = id ? BsIds.url(id, symbol) : "fundamentals.html?symbol=" + encodeURIComponent(symbol);
 		if (w) w.location.href = url; else window.open(url, "_blank");
 	});
 }
@@ -385,6 +377,22 @@ document.getElementById("listsApiSave").addEventListener("click", function () {
 });
 
 document.getElementById("stockTicker").addEventListener("input", updateProgressShort);
+
+// New Business Standard IDs found by the Fundamentals bookmark, not yet in bs_company_ids.json
+function showPendingIds() {
+	BsIds.pending().then(function (list) {
+		var box = document.getElementById("idsPending");
+		if (!list.length) { box.style.display = "none"; return; }
+		box.style.display = "block";
+		box.innerHTML = "<b>" + list.length + (list.length == 1 ? " stock" : " stocks") + "</b> found on Business Standard that " + (list.length == 1 ? "is" : "are") +
+			" not in bs_company_ids.json yet (" + list.map(function (x) { return escHtml(x.symbol); }).join(", ") + "). " +
+			'<button type="button" id="idsDownload">Download updated bs_company_ids.json</button> ' +
+			"<small>Replace the file in your stockTools folder, then commit and push.</small>";
+		document.getElementById("idsDownload").addEventListener("click", function () { BsIds.downloadUpdated(); });
+	});
+}
+showPendingIds();
+window.addEventListener("focus", showPendingIds);
 var bmFundCode = "(() => {\n  const FUND = __FUND_URL__;\n  const FUND_ORIGIN = new URL(FUND).origin;\n  const API = 'https://apibs.business-standard.com/company/';\n  const INC = 'companyOverview,financailQuaterly,financailRatios,financailProfitLoss,financailBalanceSheet,financailCashFlow';\n  const BOX = 'bsFundBox';\n  const show = (html, autoHide) => {\n    let b = document.getElementById(BOX);\n    if (!b) {\n      b = document.createElement('div');\n      b.id = BOX;\n      b.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;background:#0b3d91;color:#fff;padding:12px 16px;border-radius:8px;font:14px/1.4 sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:340px;cursor:pointer';\n      b.title = 'Click to hide';\n      b.onclick = () => b.remove();\n      document.body.appendChild(b);\n    }\n    b.innerHTML = html;\n    if (autoHide) setTimeout(() => b.remove(), autoHide);\n  };\n  if (!/(^|\\.)business-standard\\.com$/.test(location.hostname)) {\n    show('<b>Fundamentals</b><br>Open the company on Business Standard first (the \\ud83d\\udcca button in My lists does that), then click this bookmark there.');\n    return;\n  }\n  const m = location.pathname.match(/(?:share-price|quarterly-results)-(\\d+)/);\n  if (!m) {\n    show('<b>Fundamentals</b><br>Open a company\\'s page on Business Standard (its share price page), then click this bookmark.');\n    return;\n  }\n  const id = m[1];\n  const w = window.open(FUND + '?bs=' + id, '_blank');\n  if (!w) {\n    show('Chrome blocked the new tab. Allow pop-ups for business-standard.com, then click the bookmark again.');\n    return;\n  }\n  show('Loading fundamentals\\u2026');\n  var FUND_FIELDS = {\n    q: ['financail_year', 'revenue', 'operating_profit', 'net_profit', 'npami', 'eps', 'other_income', 'interest', 'depreciation', 'pbt', 'tax', 'provisions'],\n    pl: ['financail_year', 'net_sales', 'operating_profit', 'net_profit', 'npami', 'earning_per_share', 'book_value', 'equity_dividend_per', 'interest', 'depreciation', 'profit_before_tax', 'tax', 'other_income', 'total_income'],\n    bs: ['financail_year', 'share_capital', 'reserves', 'total_shareholders_funds', 'total_debt', 'borrowings', 'deposits', 'advances', 'investments', 'cash_bank', 'current_asset', 'current_liabilities', 'fixed_asset', 'sundry_debtors', 'inventories', 'total_assests', 'total_liabilities'],\n    cf: ['financail_year', 'net_cash_from_operating_activities', 'net_cash_in_from_investing_activities', 'net_cash_in_from_financing_activities', 'net_profit_before_tax', 'closing_cash_and_cash_equivalents'],\n    shp: ['financail_year', 'promoter', 'foreign_institutional_investors', 'mutual_funds_uti', 'insurance_companies', 'financial_institutions_banks', 'other_institutional_investors', 'indian_public', 'others', 'non_promter_institution'],\n    details: ['company_name', 'company_name_short', 'nse_code', 'bse_code', 'isin_code', 'sect_name', 'nse_current_price', 'nse_chg', 'nse_per_chg', 'nse_52_high', 'nse_52_low', 'nse_market_capital', 'nse_last_traded_time', 'bse_current_price', 'bse_chg', 'bse_per_chg', 'bse_52_high', 'bse_52_low', 'bse_market_capital', 'p_e_ratio']\n  };\n  \n  function fundPick_(o, keys) {\n    var r = {};\n    if (!o) return r;\n    for (var i = 0; i < keys.length; i++) if (o[keys[i]] !== undefined) r[keys[i]] = o[keys[i]];\n    return r;\n  }\n  \n  function fundTrim_(d) {\n    var ov = d.companyOverview || {};\n    var map = function (arr, keys) { return (arr || []).map(function (x) { return fundPick_(x, keys); }); };\n    var shp = [].concat(ov['shareholding-pattern'] || [], ov['shareholding-pattern-archive'] || []);\n    var addr = (ov['company-address'] || [])[0] || {};\n    return {\n      details: fundPick_(d.companyDetails, FUND_FIELDS.details),\n      industry: addr.ind_l_name || '',\n      website: addr.internet || '',\n      keyFundamentals: (ov['key-fundamentals'] || [])[0] || null,\n      quarterly: map(d.financailQuaterly, FUND_FIELDS.q),\n      profitLoss: map(d.financailProfitLoss, FUND_FIELDS.pl),\n      ratios: (d.financailRatios || []).slice(),\n      balanceSheet: map(d.financailBalanceSheet, FUND_FIELDS.bs),\n      cashFlow: map(d.financailCashFlow, FUND_FIELDS.cf),\n      shareholding: map(shp, FUND_FIELDS.shp),\n      returns: (ov.returns || []).map(function (x) { return fundPick_(x, ['period', 'script_return_nse', 'nse_return', 'script_return', 'bse_return']); }),\n      peers: (ov['peer-group'] || []).map(function (x) { return fundPick_(x, ['co_code', 'company_name', 'current_price', 'market_capital', 'per_chg']); })\n    };\n  }\n  const has = (d) => d && ((d.financailQuaterly || []).length || (d.financailProfitLoss || []).length);\n  const get = (type) => fetch(API + id + '?includes=' + encodeURIComponent(INC) + '&financialType=' + type)\n    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })\n    .then((j) => j.data);\n  let payload = null, target = null, sent = false;\n  const trySend = () => {\n    if (payload && target && !sent) {\n      target.postMessage(payload, FUND_ORIGIN);\n      sent = true;\n      show('Fundamentals opened in a new tab.', 2500);\n    }\n  };\n  window.addEventListener('message', (e) => {\n    if (e.origin !== FUND_ORIGIN || !e.data || e.data.type !== 'fundReady' || String(e.data.id) !== id) return;\n    target = e.source;\n    trySend();\n  });\n  Promise.all([get('consolidated'), get('standalone')]).then(([c, s]) => {\n    const any = c || s;\n    if (!any || !any.companyDetails || !any.companyDetails.company_name) throw new Error('No company found for ID ' + id);\n    payload = {\n      type: 'bsFundamentals', id: id, fetchedAt: new Date().toISOString(),\n      consolidated: has(c) ? fundTrim_(c) : null,\n      standalone: has(s) ? fundTrim_(s) : null\n    };\n    if (!payload.consolidated && !payload.standalone) payload.standalone = fundTrim_(any);\n    trySend();\n    setTimeout(() => { if (!sent) show('The fundamentals tab did not answer. Close it and click the bookmark again.'); }, 20000);\n  }).catch((err) => {\n    show('Could not read fundamentals: ' + String(err && err.message || err).replace(/[<>&]/g, ''));\n    try { w.postMessage({ type: 'bsFundamentalsError', id: id, error: String(err && err.message || err) }, FUND_ORIGIN); } catch (e2) {}\n  });\n})();\n";
 document.getElementById("bmFundLink").href = "javascript:void " + encodeURIComponent(bmFundCode.replace("__FUND_URL__", JSON.stringify(new URL("fundamentals.html", location.href).href.split("?")[0])));
 document.getElementById("bmFundLink").addEventListener("click", function (e) {
