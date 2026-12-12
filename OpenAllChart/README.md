@@ -1,0 +1,314 @@
+# OpenAllChart
+
+A small set of browser tools for working through Indian stocks quickly:
+
+- open ChartInk charts for a whole list of stocks, in batches of tabs
+- pull **today's NSE 52-week highs** into that list with one bookmark click
+- keep stocks in three stage lists (**Initial**, **Consolidation**, **Ready**) saved in a Google Sheet
+- see **fundamentals** for any stock (results, growth, ratios, cash flow, shareholding) with charts, using Business Standard's data
+
+**Live page:** https://getarunks.github.io/stockTools/OpenAllChart/OpenAllChartInk.html
+(the old address, `stockTools/OpenAllChartInk.html`, forwards here)
+
+Everything runs in your browser. There is no server of our own: the pages are static files on GitHub Pages, the lists live in your Google Sheet, and market data is read from NSE's and Business Standard's own websites.
+
+---
+
+## Contents
+
+1. [Files](#files)
+2. [One-time setup](#one-time-setup)
+3. [Daily use](#daily-use)
+4. [How it works](#how-it-works)
+5. [Updating](#updating)
+   - [The website](#1-the-website-html-and-js-files)
+   - [The Google Sheet script](#2-the-google-sheet-script)
+   - [The Business Standard ID list (quarterly)](#3-the-business-standard-id-list-quarterly)
+   - [Stocks missing from the ID list (any time)](#4-stocks-missing-from-the-id-list-any-time)
+   - [When to drag bookmarks again](#5-when-to-drag-bookmarks-again)
+6. [Troubleshooting](#troubleshooting)
+7. [Data notes and limits](#data-notes-and-limits)
+8. [Reference: bs_company_ids.json](#reference-bs_company_idsjson)
+
+---
+
+## Files
+
+| File | What it is |
+|---|---|
+| `OpenAllChartInk.html` | The main tool page: open charts in batches, 52W highs, My lists, setup. |
+| `fundamentals.html` | The fundamentals page for one stock. Opened by the **📊 Fundamentals** bookmark. |
+| `bs_ids.js` | Shared code used by both pages: NSE symbol → Business Standard ID lookups, suggestions, remembering new IDs, building an updated ID file. Must stay next to the two pages. |
+| `bs_company_ids.json` | NSE symbol → Business Standard company ID, for about 2,600 NSE main-board stocks. Rebuilt quarterly. |
+| `update_bs_data.py` | Rebuilds `bs_company_ids.json` from fresh downloads (see [quarterly update](#3-the-business-standard-id-list-quarterly)). Python 3, standard library only. |
+| `StockListsSheet.gs` | The Google Apps Script that stores **My lists** in your Google Sheet. Google runs the copy you paste into the Sheet; this file is the reference copy. |
+| `data_raw/` | Your quarterly downloads for `update_bs_data.py`. **Not committed** (see `.gitignore` at the repo root). |
+| `../img/background.png` | Background picture, shared with the other tools in this repo. |
+
+---
+
+## One-time setup
+
+Do these once per computer and browser. Settings are kept per site in Chrome, so they carry over when files move between folders on the same site.
+
+### 1. Allow pop-ups
+
+The tool opens many tabs per click, and Chrome allows only one per click unless pop-ups are allowed.
+
+- Open the live page, paste a few symbols, click **2. Open ChartInk links**.
+- Click the blocked pop-up icon at the right of the address bar → **Always allow pop-ups** → click **Start Over** and try again.
+- Do the same on **nseindia.com** and **business-standard.com** the first time their bookmarks open a tab.
+
+### 2. Connect the Google Sheet (for My lists)
+
+1. Create a Google Sheet (`sheets.new`), for example "Stock lists".
+2. In the Sheet: **Extensions → Apps Script**. Replace everything with the contents of `StockListsSheet.gs` and save.
+3. **Deploy → New deployment** → gear next to "Select type" → **Web app**. Set **Execute as: Me** and **Who has access: Anyone** → **Deploy**.
+4. Authorize with your account. If Google says it hasn't verified the app: **Advanced → Go to (project) (unsafe)**. It is your own script.
+5. Copy the **Web app URL** (ends in `/exec`). On the tool page open **Setup** under My lists, paste it in step 5 and click **Save**.
+
+Keep that URL private: anyone with it can read and change your lists. It is saved only in your browser, never in this repo. To find it again: Sheet → **Extensions → Apps Script → Deploy → Manage deployments**.
+
+### 3. Add the three bookmarks
+
+Show the bookmarks bar (Chrome: **Cmd+Shift+B**), then drag each button from the tool page onto it:
+
+| Bookmark | Where to drag it from | Used on | What it does |
+|---|---|---|---|
+| **NSE 52W → Tool page** | Settings row → "One-time setup: the NSE 52W bookmark" | NSE's 52-week-high page | Sends today's full 52W-high list back to the tool page and closes the NSE tab. |
+| **★ Add to my list** | My lists → Setup, step 6 (after saving the Sheet URL) | Any ChartInk chart | Adds the stock to a stage, moves it, or removes it. |
+| **📊 Fundamentals** | My lists → Setup, last step | A company's page on Business Standard | Reads the company's figures and opens `fundamentals.html` with them. |
+
+---
+
+## Daily use
+
+### Open charts for a list of stocks
+
+1. Paste symbols into **Stocks** (spaces, or commas if you untick "Separated by space"). Extra spaces are ignored.
+2. Click **2. Open ChartInk links**. Each click opens the next batch (default 15, change **Per click**).
+3. The status shows "Opened 30 of 87", what opened this click and what is next. **Start Over** begins again. A new or edited list restarts automatically. **Start index** lets you begin part-way.
+
+### Today's 52-week highs
+
+1. Click **1. Get today's 52W highs**. NSE's page opens in a new tab.
+2. When it has loaded, click the **NSE 52W → Tool page** bookmark there. The NSE tab closes and the list appears in **Stocks** ("Loaded 87 52-week-high stocks from NSE").
+3. Click **2. Open ChartInk links** to go through them.
+
+### My lists (stages)
+
+- On a ChartInk chart you like, click **★ Add to my list** and pick **Initial**, **Consolidation** or **Ready**. Clicking it on a stock already in a list lets you move or remove it.
+- On the tool page, **My lists** shows the three stages with the date each stock was added and how long it has been at its stage. Use **Move to…**, **×** (remove) and **Open charts** (opens that stage's charts in batches). The panel refreshes when you return to the tab.
+- The lists are rows in the Sheet's **Lists** tab (Symbol, Stage, Added, Stage since); you can edit them there too.
+
+### Fundamentals
+
+1. Click **📊** next to a stock in My lists. Its Business Standard page opens.
+2. Click the **📊 Fundamentals** bookmark. A new tab shows its fundamentals.
+
+You can also use the bookmark on any Business Standard company page you find yourself.
+
+The page shows:
+
+- price, day's change, 52-week range; links to ChartInk, Business Standard, Screener.in and the company website; buttons to set its stage in My lists
+- key numbers: market cap, P/E, P/B, EPS (TTM), book value, dividend yield
+- **Quarterly results** (last 10 quarters): revenue, net profit and EPS growth vs the same quarter a year earlier; charts; a table with operating margin
+- **Yearly results** (10 years): 3- and 5-year sales and profit growth (CAGR); charts
+- **Ratios** (10 years): ROE, ROCE, margins, debt to equity, interest coverage. Banks get bank ratios instead: ROE, return on assets, net interest income, credit-deposit ratio, cost-to-income
+- **Cash flow and shareholding**: cash from operations vs net profit; promoter, foreign and domestic institution holding by quarter
+- **Returns and peers**: returns vs Nifty over 1 week to 3 years; peer companies
+
+**Consolidated / Standalone** switches instantly (a greyed-out button means Business Standard has no figures of that type). Every chart has a **Table** button. Reloading the tab keeps the data; for fresher figures, click the bookmark again on the Business Standard page.
+
+---
+
+## How it works
+
+```
+                    ┌──────────────────────────────┐
+                    │ OpenAllChartInk.html         │  GitHub Pages (static files)
+                    │ fundamentals.html, bs_ids.js │
+                    │ bs_company_ids.json          │
+                    └───────┬─────────────▲────────┘
+     lists (add/move/list)  │             │ list of 52W highs      fundamentals data
+                            ▼             │ (via bookmark)          (via bookmark)
+           ┌────────────────────┐   ┌─────┴──────────┐     ┌──────────────────────────┐
+           │ Google Sheet +     │   │ nseindia page  │     │ business-standard page   │
+           │ StockListsSheet.gs │   │ + NSE 52W      │     │ + 📊 Fundamentals        │
+           └────────────────────┘   │   bookmark     │     │   bookmark               │
+                    ▲               └────────────────┘     └──────────────────────────┘
+                    │ add / move / remove
+           ┌────────┴───────────┐
+           │ ChartInk chart +   │
+           │ ★ Add to my list   │
+           └────────────────────┘
+```
+
+**Why bookmarks?** Browsers stop a page on one site from reading data from another site unless that site allows it, and NSE and Business Standard don't. They also block requests from servers such as Google's (Business Standard returns *HTTP 403* to Google Apps Script). A bookmark runs *on their own page*, where their data is allowed, and hands it to our page:
+
+- **NSE 52W → Tool page** reads NSE's 52-week-high data on NSE's page and sends it to the tool page tab that opened it.
+- **📊 Fundamentals** reads the company's consolidated and standalone figures on Business Standard's page (one request each, like the page itself does), opens `fundamentals.html` and sends them over.
+- **★ Add to my list** reads the symbol from the ChartInk address and saves it through your Sheet's web app.
+
+**Business Standard IDs.** Business Standard identifies companies by a number (TCS = 5400), not by NSE symbol. `bs_company_ids.json` maps symbols to those numbers so 📊 can open the right page: `https://www.business-standard.com/markets/<anything>-share-price-<ID>.html` redirects to the company.
+
+---
+
+## Updating
+
+### 1. The website (HTML and JS files)
+
+GitHub Pages publishes the `master` branch automatically.
+
+1. Change files in your clone.
+2. **Test locally** (optional). From the **repo root** (so `../img` works):
+   ```
+   cd ~/Desktop/Ammi/Stock/github/stockTools
+   python3 -m http.server 8000
+   ```
+   Open http://localhost:8000/OpenAllChart/OpenAllChartInk.html. Opening the files directly (`file://`) doesn't work fully: Chrome blocks them from reading `bs_company_ids.json`. Local pages keep their own settings, so paste the Sheet URL in **Setup** once for `localhost`. Bookmarks dragged from localhost point to localhost.
+3. Commit and push:
+   ```
+   git add <files>
+   git commit -m "What changed"
+   git push
+   ```
+4. Wait 1–2 minutes (repo **Actions** tab → "pages build and deployment" shows a green tick), then reload the live page with **Cmd+Shift+R**.
+
+### 2. The Google Sheet script
+
+Google runs the version you last **published**, not what is in the editor.
+
+1. Sheet → **Extensions → Apps Script**. Replace everything with the new `StockListsSheet.gs`, save.
+2. **Deploy → Manage deployments** → select the web app → **pencil (Edit)** → **Version: New version** → **Deploy**. Approve any permission screen.
+3. The web app URL stays the same, so nothing else changes.
+
+Avoid **New deployment** for updates: it creates a second web app with a **new URL**. If that happens, either edit the original deployment instead, or paste the new URL into **Setup** and drag **★ Add to my list** again.
+
+### 3. The Business Standard ID list (quarterly)
+
+Once a quarter (or after a busy listing season), rebuild `bs_company_ids.json` so new listings, renamed symbols and renamed companies are covered.
+
+**Step 1. Download 7 files into `OpenAllChart/data_raw/`.** In Chrome, right-click each link → **Save link as…**, keep the names:
+
+| File | Link |
+|---|---|
+| Business Standard sitemap 1–5 | https://www.business-standard.com/sitemap/market-stock-sitemap-1.xml (and `-2` to `-5`) |
+| NSE symbols and company names | https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv |
+| NSE symbol changes | https://nsearchives.nseindia.com/content/equities/symbolchange.csv |
+
+If an NSE link won't download directly, use the same files from NSE's [Securities available for Trading](https://www.nseindia.com/market-data/securities-available-for-trading) page ("Securities available for Equity segment" and "Changes in Symbols"). The sitemap list itself is at https://www.business-standard.com/sitemap/market-sitemap.xml in case the number of files changes; the script reads every `market-stock-sitemap-*.xml` it finds.
+
+**Step 2. Run the script:**
+```
+cd ~/Desktop/Ammi/Stock/github/stockTools/OpenAllChart
+python3 update_bs_data.py
+```
+
+**Step 3. Read the report:**
+```
+NSE symbols (main board):        2648
+Business Standard companies:      6197
+Symbols with an ID:               2641  (name 2616, previous 22, renamed 3)
+Symbols without an ID:               7  (the page will suggest matches)
+Previous pairs no longer on NSE:  4845  (delisted or merged; dropped)
+Conflicts to check:                  1
+```
+
+| Line | Meaning |
+|---|---|
+| **name** | NSE company name matched exactly one Business Standard company name. |
+| **previous** | Kept from the previous file (Business Standard IDs don't change). |
+| **renamed** | Previous pair carried to a new NSE symbol using `symbolchange.csv`. |
+| **confirmed** | IDs you added through the page's "Download updated bs_company_ids.json". Never overwritten. |
+| **without an ID** | No safe match. The fundamentals page suggests likely companies for these (see below). |
+| **no longer on NSE** | Old pairs for symbols NSE no longer lists. Dropped. |
+| **Conflicts** | The name match and the previous pair disagree. The name match is used. |
+
+**Checking conflicts.** Each conflict shows both candidates. Usually the name match is right (the symbol now belongs to a different company, like SUNSHINE: once Johnson Pharmacare, now Sunshine Pictures). To check one, open `https://www.business-standard.com/markets/x-share-price-<ID>.html` for each ID and see which company has that NSE symbol. If the previous pair is right, add it to `"confirmed"` in `bs_company_ids.json` and run the script again. Details of conflicts, unmatched symbols and dropped pairs are in `data_raw/last_report.json`.
+
+**Step 4. Test and commit:**
+```
+python3 -m http.server 8000      # from the repo root; try 📊 on a recent listing
+git add OpenAllChart/bs_company_ids.json
+git commit -m "Quarterly refresh of Business Standard IDs"
+git push
+```
+
+**How matching works.** Names are compared after tidying both sides: lower case, punctuation removed, "Limited"/"Ltd", a trailing "Share" (Business Standard adds it to many names), "and"/"the"/"of" ignored, common abbreviations unified (Corporation/Corpn, Industries/Inds, …), plurals and spaced initials ("A K" = "AK") treated alike, and words joined or split ("El Cid" = "Elcid"). Only a match to exactly **one** company counts. When two NSE symbols share a company name (ordinary and **DVR** shares, such as FEL and FELDVR), names can't tell them apart, so those keep their previous pairs. Existing confirmed pairs are never changed. A quarterly run builds on the previous file.
+
+### 4. Stocks missing from the ID list (any time)
+
+Between quarterly refreshes, a new listing may not be in `bs_company_ids.json`:
+
+1. Click **📊** for the stock. Instead of Business Standard, `fundamentals.html` opens with **likely matches** (it compares the stock's NSE company name with Business Standard's names), plus a "Search Business Standard" link.
+2. Open the right company and click the **📊 Fundamentals** bookmark. The fundamentals appear, and the browser **remembers** that symbol → ID (Business Standard's own data gives the NSE symbol, so this is reliable). 📊 now goes straight to it in this browser.
+3. The tool page then shows a yellow note: **"N stocks found on Business Standard that are not in bs_company_ids.json yet"** → **Download updated bs_company_ids.json**. Replace `OpenAllChart/bs_company_ids.json` with the download, commit and push. Those stocks are recorded as **confirmed**, and the note disappears once the committed file has them.
+
+This also fixes a renamed symbol: using the bookmark on that company's page remembers its current symbol.
+
+### 5. When to drag bookmarks again
+
+| Change | NSE 52W → Tool page | ★ Add to my list | 📊 Fundamentals |
+|---|---|---|---|
+| Pages moved to another folder or site | no | no | **yes** (it contains the fundamentals page address) |
+| New Sheet web app URL (a "New deployment") | no | **yes** | no |
+| Bookmark code changed in a commit | yes, if that bookmark changed | yes, if changed | yes, if changed |
+| Switching between localhost and the live site | no | no | **yes**, use the one dragged from the site you want |
+
+To replace one: drag the new button from the tool page, then right-click the old bookmark → **Delete**.
+
+---
+
+## Troubleshooting
+
+| What you see | Cause and fix |
+|---|---|
+| Only one chart tab opened | Pop-ups are blocked. Allow them for the page, click **Start Over**, try again. |
+| "Chrome blocked the NSE tab" / "Chrome blocked the new tab" | Allow pop-ups for the tool page / for business-standard.com. |
+| NSE bookmark: "This tab was not opened from your tool page" | Open NSE with **1. Get today's 52W highs** so it can send the list back. The bookmark copied the list to the clipboard instead; paste it into **Stocks**. |
+| My lists: "Not set up yet" or "Could not load your lists" | Save the Sheet web app URL in **Setup** (each browser, and separately for localhost). Check it ends in `/exec`. |
+| My lists: "Unknown action" | The deployed Sheet script is older than the page expects: [publish a new version](#2-the-google-sheet-script). |
+| 📊 opens suggestions instead of Business Standard | The stock isn't in `bs_company_ids.json` yet: [see above](#4-stocks-missing-from-the-id-list-any-time). |
+| Fundamentals: "Waiting for data…" then "No data arrived" | Click the **📊 Fundamentals** bookmark again on the Business Standard page, leaving the new tab open until it loads. |
+| Fundamentals bookmark: "Open a company's page on Business Standard" | It works on a company's share price page (address contains `share-price-<number>`), not on news or index pages. |
+| Fundamentals bookmark: "Could not read fundamentals: HTTP …" | Business Standard refused or changed its data service. Try again later; if it persists, the bookmark needs updating. |
+| Fundamentals open the **localhost** page | That bookmark was dragged from the local test page. Drag it again from the live page. |
+| EPS growth negative while profit grows strongly | Usually a **bonus issue or split**: Business Standard keeps EPS as reported, not adjusted. Compare the implied share count (net profit ÷ EPS) before and after; trust net profit growth. Example: Cupid's 4:1 bonus (record date 9 March 2026) made its share count five times larger. |
+
+---
+
+## Data notes and limits
+
+- **Unofficial data.** Fundamentals come from Business Standard's unpublished data service and the 52W list from NSE's website. Either can change or stop working without notice, and figures can lag results by a few days. Cross-check anything important on Screener.in or company filings.
+- **Light use only.** Each 📊 Fundamentals click makes two requests (consolidated and standalone), the same as visiting the page.
+- **EPS is not adjusted** for bonuses or splits, in quarterly or yearly figures. Growth tiles and charts can show false drops around such events.
+- **Net profit** uses profit after minority interest where available (the profit that belongs to the company's shareholders).
+- **Main board only.** NSE SME (Emerge) stocks are not in the ID list.
+- **Settings are per browser and per site:** the Sheet URL, IDs remembered between refreshes, and opened fundamentals live in the browser where you used them.
+- **This is a research aid, not investment advice.**
+
+---
+
+## Reference: bs_company_ids.json
+
+```json
+{
+  "version": 2,
+  "built": "2026-12-12",
+  "about": "NSE symbol -> Business Standard company ID. Built by update_bs_data.py; see that file.",
+  "ids":          { "TCS": "5400", "AARTIPHARM": "75909", "...": "..." },
+  "confirmed":    { "SYMBOL": "ID" },
+  "nseUnmatched": { "SYMBOL": "NSE company name" },
+  "bsUnmatched":  { "ID": "Business Standard company name" }
+}
+```
+
+| Key | Used for |
+|---|---|
+| `ids` | Every symbol with an ID. What 📊 uses. |
+| `confirmed` | Pairs you confirmed through the page; the rebuild keeps them as they are. You can add pairs here by hand, then run the script. |
+| `nseUnmatched` | NSE symbols without an ID, with their company names (for suggestions). |
+| `bsUnmatched` | Business Standard companies not linked to any symbol (candidates for suggestions). |
+
+The pages also accept the older flat format (`{"TCS": 5400, …}`), and the script reads either format as the previous file.
