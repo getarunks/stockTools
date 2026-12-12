@@ -98,7 +98,7 @@ Show the bookmarks bar (Chrome: **Cmd+Shift+B**), then drag each button from the
 ### My lists (stages)
 
 - On a ChartInk chart you like, click **★ Add to my list** and pick **Initial**, **Consolidation** or **Ready**. Clicking it on a stock already in a list lets you move or remove it.
-- On the tool page, **My lists** shows the three stages with the date each stock was added and how long it has been at its stage. Use **Move to…**, **×** (remove) and **Open charts** (opens that stage's charts in batches). The panel refreshes when you return to the tab.
+- On the tool page, **My lists** shows the three stages. Hover over a stock's name to see when it was added and since when it has been at its stage. Use **Move to…**, **×** (remove) and **Open charts** (opens that stage's charts in batches). The panel refreshes when you return to the tab.
 - The lists are rows in the Sheet's **Lists** tab (Symbol, Stage, Added, Stage since); you can edit them there too.
 
 ### Fundamentals

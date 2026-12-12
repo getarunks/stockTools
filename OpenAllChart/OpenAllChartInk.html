@@ -247,11 +247,11 @@ function renderLists() {
 			var moveOpts = LIST_STAGES.filter(function (o) { return o.id !== st.id; }).map(function (o) {
 				return '<option value="' + o.id + '">' + escHtml(o.label) + '</option>';
 			}).join("");
-			return '<div style="border-top:1px solid #e4e8f0;padding:5px 0;">' +
-				'<a href="https://chartink.com/stocks/' + encodeURIComponent(i.symbol) + '.html" target="_blank" style="font-weight:bold;">' + sym + '</a>' +
-				' <small style="color:#666;">added ' + escHtml(shortDate(i.added)) +
-				(i.stageSince && i.stageSince !== i.added ? ', here since ' + escHtml(shortDate(i.stageSince)) : '') + '</small>' +
-				'<span style="float:right;">' +
+			// Dates are shown when you hover over the name, to keep each row on one line
+			var dates = "Added " + shortDate(i.added) + (i.stageSince && i.stageSince !== i.added ? ", in this stage since " + shortDate(i.stageSince) : "");
+			return '<div style="border-top:1px solid #e4e8f0;padding:5px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+				'<a href="https://chartink.com/stocks/' + encodeURIComponent(i.symbol) + '.html" target="_blank" title="' + escHtml(dates) + '" style="font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + sym + '</a>' +
+				'<span style="white-space:nowrap;flex-shrink:0;">' +
 				'<button type="button" data-fund="' + sym + '" title="Open ' + sym + ' on Business Standard (then click the Fundamentals bookmark)" style="font-size:13px;margin-right:4px;">&#128202;</button>' +
 				'<select data-move="' + sym + '" style="font-size:12px;"><option value="">Move to…</option>' + moveOpts + '</select> ' +
 				'<button type="button" data-remove="' + sym + '" title="Remove ' + sym + '" style="font-size:12px;color:#b00;">&times;</button>' +
