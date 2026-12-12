@@ -196,6 +196,7 @@ def main():
 
     nse = read_nse_equity(eq_path)
     main_count = len(nse)
+    main_symbols = set(nse)
     sme_path = os.path.join(RAW, "SME_EQUITY_L.csv")
     sme = read_nse_equity(sme_path) if os.path.exists(sme_path) else {}
     for sym, name in sme.items():
@@ -264,6 +265,7 @@ def main():
         "confirmed": dict(sorted(confirmed.items())),
         "nseUnmatched": nse_unmatched,
         "bsUnmatched": bs_unmatched,
+        "sme": sorted(s for s in sme if s not in main_symbols),
     }
     with open(OUT, "w") as f:
         json.dump(out, f, separators=(",", ":"), ensure_ascii=False)

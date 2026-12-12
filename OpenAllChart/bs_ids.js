@@ -10,8 +10,8 @@
 	var loading = null;
 
 	function normalize(j) {
-		if (j && j.ids) return { version: 2, built: j.built || "", about: j.about || "", ids: j.ids || {}, confirmed: j.confirmed || {}, nseUnmatched: j.nseUnmatched || {}, bsUnmatched: j.bsUnmatched || {} };
-		return { version: 2, built: "", about: "", ids: j || {}, confirmed: {}, nseUnmatched: {}, bsUnmatched: {} }; // the old flat file
+		if (j && j.ids) return { version: 2, built: j.built || "", about: j.about || "", ids: j.ids || {}, confirmed: j.confirmed || {}, nseUnmatched: j.nseUnmatched || {}, bsUnmatched: j.bsUnmatched || {}, sme: j.sme || [] };
+		return { version: 2, built: "", about: "", ids: j || {}, confirmed: {}, nseUnmatched: {}, bsUnmatched: {}, sme: [] }; // the old flat file
 	}
 	function readAdditions() { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
 	function writeAdditions(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) {} }
@@ -121,6 +121,14 @@
 		});
 	}
 
-	window.BsIds = { load: load, lookup: lookup, remember: remember, pending: pending, downloadUpdated: downloadUpdated, suggest: suggest,
+	// SME (NSE Emerge) symbols, from the last quarterly rebuild. False until the file has loaded.
+	var smeSet = null;
+	function isSme(symbol) {
+		if (!data) return false;
+		if (!smeSet) smeSet = new Set(data.sme || []);
+		return smeSet.has(String(symbol || "").toUpperCase());
+	}
+
+	window.BsIds = { isSme: isSme, load: load, lookup: lookup, remember: remember, pending: pending, downloadUpdated: downloadUpdated, suggest: suggest,
 		url: function (id, name) { return "https://www.business-standard.com/markets/" + (String(name || "company").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "company") + "-share-price-" + id + ".html"; } };
 })();

@@ -70,6 +70,8 @@ table.data th { color: var(--text2); font-weight: 600; }
 .scroll { overflow-x: auto; }
 .pos { color: var(--up); } .neg { color: var(--down); }
 .foot { color: var(--text2); font-size: 12.5px; margin: 24px 0 8px; }
+.badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; vertical-align: 4px; margin-left: 8px; background: #fff3d6; color: #7a4f00; border: 1px solid #f0d58c; cursor: help; }
+@media (prefers-color-scheme: dark) { .badge { background: #3a2d10; color: #f3c766; border-color: #6b5420; } }
 .idform input { width: 360px; max-width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
 </style>
 </head>
@@ -88,7 +90,7 @@ table.data th { color: var(--text2); font-weight: 600; }
 	<div id="msg"></div>
 	<div id="content"></div>
 </main>
-<script src="bs_ids.js"></script>
+<script src="bs_ids.js?v=2"></script><!-- change v= when bs_ids.js changes, so browsers fetch the new copy -->
 <script>
 (function () {
 "use strict";
@@ -348,7 +350,10 @@ function show() {
 		b.disabled = !payload[t];
 		b.title = payload[t] ? "" : "Business Standard has no " + t + " figures for this company";
 	});
-	render({ id: payload.id, type: have, requestedType: want, fetchedAt: payload.fetchedAt, data: payload[have] });
+	// load the ID file first: it says whether the stock is SME
+	BsIds.load().then(function () {
+		render({ id: payload.id, type: have, requestedType: want, fetchedAt: payload.fetchedAt, data: payload[have] });
+	});
 }
 
 // ---------- start ----------
@@ -394,7 +399,10 @@ function render(r) {
 	var chgPct = num(det.nse_per_chg) !== null ? num(det.nse_per_chg) : num(det.bse_per_chg);
 	var bsLink = bsUrl(r.id, det.company_name || symbol);
 	var html = [];
-	html.push('<div class="card"><div class="co"><div><h1>' + esc(det.company_name || symbol) + '</h1><div class="sub">' +
+	var isSme = !!(BsIds.isSme && BsIds.isSme(symbol));
+	var smeTip = "Small and medium enterprise listed on NSE Emerge: trades in lots, often thinly, with less information available; reports results half-yearly.";
+	html.push('<div class="card"><div class="co"><div><h1>' + esc(det.company_name || symbol) +
+		(isSme ? '<span class="badge" title="' + esc(smeTip) + '">SME · NSE Emerge</span>' : "") + '</h1><div class="sub">' +
 		esc([symbol ? "NSE: " + symbol : "", det.bse_code ? "BSE: " + det.bse_code : "", det.sect_name, d.industry].filter(Boolean).join(" · ")) + "</div></div>" +
 		'<div style="text-align:right"><div class="price">' + (price !== null ? "₹" + fmtNum(price, 2) : "–") + "</div>" +
 		(chg !== null ? '<div class="chg ' + (chg >= 0 ? "up" : "down") + '">' + (chg >= 0 ? "▲ " : "▼ ") + fmtNum(Math.abs(chg), 2) + " (" + fmtPct(chgPct, 2) + ")</div>" : "") +
@@ -452,6 +460,8 @@ function render(r) {
 				return "<tr><td>" + esc(x.label) + "</td><td>" + fmtNum(x.rev) + '</td><td class="' + pctClass(x.revYoY) + '">' + fmtPct(x.revYoY) + "</td><td>" + fmtNum(x.np) + '</td><td class="' + pctClass(x.npYoY) + '">' + fmtPct(x.npYoY) +
 					"</td><td>" + fmtNum(x.eps, 2) + '</td><td class="' + pctClass(x.epsYoY) + '">' + fmtPct(x.epsYoY) + "</td>" + (isBank ? "" : "<td>" + (x.opm === null ? "–" : x.opm.toFixed(1) + "%") + "</td>") + "</tr>";
 			}).join("") + "</table></div>");
+	} else if (isSme) {
+		html.push('<h2 class="sec">Quarterly results</h2><div class="card" style="color:var(--text2)">SME companies report results half-yearly, so there are no quarterly results. The yearly results below are the latest figures.</div>');
 	}
 
 	// Yearly

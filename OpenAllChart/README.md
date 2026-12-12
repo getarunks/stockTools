@@ -98,7 +98,7 @@ Show the bookmarks bar (Chrome: **Cmd+Shift+B**), then drag each button from the
 ### My lists (stages)
 
 - On a ChartInk chart you like, click **★ Add to my list** and pick **Initial**, **Consolidation** or **Ready**. Clicking it on a stock already in a list lets you move or remove it.
-- On the tool page, **My lists** shows the three stages. Hover over a stock's name to see when it was added and since when it has been at its stage. Use **Move to…**, **×** (remove) and **Open charts** (opens that stage's charts in batches). The panel refreshes when you return to the tab.
+- On the tool page, **My lists** shows the three stages. SME stocks (NSE Emerge) are marked **(SME)** after the name. Hover over a stock's name to see when it was added and since when it has been at its stage. Use **Move to…**, **×** (remove) and **Open charts** (opens that stage's charts in batches). The panel refreshes when you return to the tab.
 - The lists are rows in the Sheet's **Lists** tab (Symbol, Stage, Added, Stage since); you can edit them there too.
 
 ### Fundamentals
@@ -110,6 +110,7 @@ You can also use the bookmark on any Business Standard company page you find you
 
 The page shows:
 
+- an **SME · NSE Emerge** badge for SME stocks (hover for what that means); for them the quarterly section explains that SME companies report half-yearly
 - price, day's change, 52-week range; links to ChartInk, Business Standard, Screener.in and the company website; buttons to set its stage in My lists
 - key numbers: market cap, P/E, P/B, EPS (TTM), book value, dividend yield
 - **Quarterly results** (last 10 quarters): revenue, net profit and EPS growth vs the same quarter a year earlier; charts; a table with operating margin
@@ -174,6 +175,8 @@ GitHub Pages publishes the `master` branch automatically.
    git push
    ```
 4. Wait 1–2 minutes (repo **Actions** tab → "pages build and deployment" shows a green tick), then reload the live page with **Cmd+Shift+R**.
+
+If you change `bs_ids.js`, also raise the version number where both pages load it (`<script src="bs_ids.js?v=2">` in `OpenAllChartInk.html` and `fundamentals.html`, e.g. to `v=3`). Otherwise browsers may keep using their saved old copy with the new pages, which shows errors such as "BsIds.isSme is not a function".
 
 ### 2. The Google Sheet script
 
@@ -303,7 +306,8 @@ To replace one: drag the new button from the tool page, then right-click the old
   "ids":          { "TCS": "5400", "AARTIPHARM": "75909", "...": "..." },
   "confirmed":    { "SYMBOL": "ID" },
   "nseUnmatched": { "SYMBOL": "NSE company name" },
-  "bsUnmatched":  { "ID": "Business Standard company name" }
+  "bsUnmatched":  { "ID": "Business Standard company name" },
+  "sme":          [ "SHETHJI", "..." ]
 }
 ```
 
@@ -313,5 +317,6 @@ To replace one: drag the new button from the tool page, then right-click the old
 | `confirmed` | Pairs you confirmed through the page; the rebuild keeps them as they are. You can add pairs here by hand, then run the script. |
 | `nseUnmatched` | NSE symbols without an ID, with their company names (for suggestions). |
 | `bsUnmatched` | Business Standard companies not linked to any symbol (candidates for suggestions). |
+| `sme` | Symbols from NSE's SME list (and not on the main board). Used for the (SME) tag and badge. Updated by each rebuild, so a company that moves to the main board loses the tag. |
 
 The pages also accept the older flat format (`{"TCS": 5400, …}`), and the script reads either format as the previous file.
