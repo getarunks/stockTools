@@ -10,6 +10,12 @@
  * The lists are kept in a sheet tab named "Lists" with the columns
  *   Symbol | Stage | Added | Stage since
  * You can view or edit it by hand too.
+ *
+ * Business Standard IDs you add by hand (for stocks missing from
+ * bs_company_ids.json) are kept in a tab named "BS IDs".
+ *
+ * After changing this code: Deploy > Manage deployments > edit (pencil) >
+ * Version: New version > Deploy. The web app URL stays the same.
  */
 
 var SHEET_NAME = 'Lists';
@@ -29,6 +35,12 @@ function doGet(e) {
         break;
       case 'remove':
         out = withLock_(function () { return remove_(p.symbol); });
+        break;
+      case 'getid':          // a Business Standard ID added by hand
+        out = { ok: true, symbol: cleanSymbol_(p.symbol), id: getManualId_(p.symbol) };
+        break;
+      case 'setid':
+        out = withLock_(function () { return setManualId_(p.symbol, p.id); });
         break;
       default:
         out = { ok: false, error: 'Unknown action' };
@@ -112,4 +124,53 @@ function withLock_(fn) {
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try { return fn(); } finally { lock.releaseLock(); }
+}
+
+
+// ---- Business Standard IDs added by hand (for fundamentals) ----
+
+var IDS_SHEET = 'BS IDs';
+
+function cleanId_(id) {
+  id = String(id || '').trim();
+  if (!/^[0-9]{1,9}$/.test(id)) throw new Error('Invalid Business Standard ID: ' + id);
+  return id;
+}
+
+function idsSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(IDS_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(IDS_SHEET);
+    sh.getRange(1, 1, 1, 3).setValues([['Symbol', 'BS ID', 'Added']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A:C').setNumberFormat('@');
+  }
+  return sh;
+}
+
+function getManualId_(symbol) {
+  symbol = cleanSymbol_(symbol);
+  var sh = idsSheet_();
+  var n = sh.getLastRow() - 1;
+  if (n < 1) return null;
+  var rows = sh.getRange(2, 1, n, 2).getDisplayValues();
+  for (var i = 0; i < rows.length; i++) if (String(rows[i][0]).toUpperCase() === symbol) return rows[i][1];
+  return null;
+}
+
+function setManualId_(symbol, id) {
+  symbol = cleanSymbol_(symbol);
+  id = cleanId_(id);
+  var sh = idsSheet_();
+  var n = sh.getLastRow() - 1;
+  var rows = n > 0 ? sh.getRange(2, 1, n, 1).getDisplayValues() : [];
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]).toUpperCase() === symbol) {
+      sh.getRange(i + 2, 2, 1, 2).setValues([[id, now_()]]);
+      return { ok: true, symbol: symbol, id: id };
+    }
+  }
+  sh.appendRow([symbol, id, now_()]);
+  return { ok: true, symbol: symbol, id: id };
 }
