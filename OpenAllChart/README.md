@@ -156,6 +156,8 @@ The page shows:
            └────────────────────┘
 ```
 
+**How the 📊 Fundamentals bookmark finds the fundamentals page.** It asks the page that opened its Business Standard tab (the tool page, or a fundamentals page via one of its links) for the fundamentals page's address, and accepts the answer only from the live site or `localhost`. With no answer it uses the live page. That is how one bookmark serves both.
+
 **Why bookmarks?** Browsers stop a page on one site from reading data from another site unless that site allows it, and NSE and Business Standard don't. They also block requests from servers such as Google's (Business Standard returns *HTTP 403* to Google Apps Script). A bookmark runs *on their own page*, where their data is allowed, and hands it to our page:
 
 - **NSE 52W → Tool page** reads NSE's 52-week-high data on NSE's page and sends it to the tool page tab that opened it.
@@ -178,7 +180,7 @@ GitHub Pages publishes the `master` branch automatically.
    cd ~/Desktop/Ammi/Stock/github/stockTools
    python3 -m http.server 8000
    ```
-   Open http://localhost:8000/OpenAllChart/OpenAllChartInk.html. Opening the files directly (`file://`) doesn't work fully: Chrome blocks them from reading `bs_company_ids.json`. Local pages keep their own settings, so paste the Sheet URL in **Setup** once for `localhost`. Bookmarks dragged from localhost point to localhost.
+   Open http://localhost:8000/OpenAllChart/OpenAllChartInk.html. Opening the files directly (`file://`) doesn't work fully: Chrome blocks them from reading `bs_company_ids.json`. Local pages keep their own settings, so paste the Sheet URL in **Setup** once for `localhost`. The same bookmarks work for both: the 📊 Fundamentals bookmark opens the local fundamentals page when its Business Standard tab was opened from a local page, and the live one otherwise.
 3. Commit and push:
    ```
    git add <files>
@@ -268,11 +270,11 @@ This also fixes a renamed symbol: using the bookmark on that company's page reme
 
 | Change | NSE 52W → Tool page | ★ Add to my list | 📊 Fundamentals |
 |---|---|---|---|
-| Pages moved to another folder or site | no | no | **yes** (it contains the fundamentals page address) |
-| Market cap update added (December 2026) | no | no | **yes**, once, so it knows the update mode |
+| Pages moved to another folder or site | no | no | **yes**, if the live address changes (it is the bookmark's default) |
+| Market cap update and single live/local bookmark (December 2026) | no | no | **yes**, once; then delete any older 📊 Fundamentals bookmarks |
 | New Sheet web app URL (a "New deployment") | no | **yes** | no |
 | Bookmark code changed in a commit | yes, if that bookmark changed | yes, if changed | yes, if changed |
-| Switching between localhost and the live site | no | no | **yes**, use the one dragged from the site you want |
+| Switching between localhost and the live site | no | no | no (one bookmark works for both) |
 
 To replace one: drag the new button from the tool page, then right-click the old bookmark → **Delete**.
 
@@ -291,7 +293,7 @@ To replace one: drag the new button from the tool page, then right-click the old
 | Fundamentals: "Waiting for data…" then "No data arrived" | Click the **📊 Fundamentals** bookmark again on the Business Standard page, leaving the new tab open until it loads. |
 | Fundamentals bookmark: "Open a company's page on Business Standard" | It works on a company's share price page (address contains `share-price-<number>`), not on news or index pages. |
 | Fundamentals bookmark: "Could not read fundamentals: HTTP …" | Business Standard refused or changed its data service. Try again later; if it persists, the bookmark needs updating. |
-| Fundamentals open the **localhost** page | That bookmark was dragged from the local test page. Drag it again from the live page. |
+| Fundamentals open the live page while testing locally (or the other way round) | The bookmark opens the fundamentals page of whichever page opened the Business Standard tab, and the live page if Business Standard was opened some other way (typed in, a bookmark). Open Business Standard from the 📊 button or a link on the page you are testing. If it still happens, drag the 📊 Fundamentals bookmark again: an older copy has a fixed address. |
 | Update market caps: "Start from the Update market caps button…" | The bookmark was clicked on a Business Standard tab not opened by the button. Click **Update market caps** on the tool page and use the tab it opens. |
 | Update market caps: "Your tool page did not answer" | The tool page tab was closed or reloaded. Click **Update market caps** again. Also check your 📊 Fundamentals bookmark is the current one (drag it again from Setup). |
 | "Could not save market caps: Unknown action" | The deployed Sheet script is older: [publish a new version](#2-the-google-sheet-script) of `StockListsSheet.gs`. |
