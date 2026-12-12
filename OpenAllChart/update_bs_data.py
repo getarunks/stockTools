@@ -7,13 +7,15 @@ Run this about once a quarter:
   1. Download into the data_raw folder (in Chrome: right-click > Save link as):
        https://www.business-standard.com/sitemap/market-stock-sitemap-1.xml   (... up to -5.xml)
        https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv
+       https://nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv
        https://nsearchives.nseindia.com/content/equities/symbolchange.csv
   2. Run:   python3 update_bs_data.py
   3. Check the report it prints, then commit bs_company_ids.json.
 
 How an NSE symbol gets its ID, in order of preference:
   - confirmed: IDs you added through the fundamentals page ("Download updated
-    bs_company_ids.json"). Never overwritten.
+    bs_company_ids.json"), or by hand in "confirmed". Never overwritten, and kept even
+    for symbols that are not on NSE's main board (SME stocks, for example).
   - name:      the NSE company name exactly matches one Business Standard company name
                (after tidying: case, punctuation, Limited/Ltd, a trailing "Share", plurals,
                spaced initials and similar). Not used when two NSE symbols share a name
@@ -107,15 +109,17 @@ def read_text(path):
 
 
 def read_nse_equity(path):
-    """EQUITY_L.csv -> {SYMBOL: company name}."""
+    """EQUITY_L.csv or SME_EQUITY_L.csv -> {SYMBOL: company name}."""
+    fname = os.path.basename(path)
     rows = list(csv.reader(io.StringIO(read_text(path))))
     if not rows:
-        sys.exit("EQUITY_L.csv is empty")
-    head = [h.strip().upper() for h in rows[0]]
+        sys.exit(fname + " is empty")
+    head = [re.sub(r"[^A-Z]", "", h.upper()) for h in rows[0]]   # "NAME OF COMPANY" / "NAME_OF_COMPANY" -> "NAMEOFCOMPANY"
     try:
-        i_sym, i_name = head.index("SYMBOL"), head.index("NAME OF COMPANY")
-    except ValueError:
-        sys.exit("EQUITY_L.csv: expected SYMBOL and NAME OF COMPANY columns, found " + ", ".join(head))
+        i_sym = head.index("SYMBOL")
+        i_name = next(i for i, h in enumerate(head) if h.startswith("NAME"))
+    except (ValueError, StopIteration):
+        sys.exit(fname + ": expected SYMBOL and NAME OF COMPANY columns, found " + ", ".join(rows[0]))
     out = {}
     for r in rows[1:]:
         if len(r) > max(i_sym, i_name) and r[i_sym].strip():
@@ -191,6 +195,11 @@ def main():
         sys.exit("Put EQUITY_L.csv and market-stock-sitemap-*.xml in " + RAW + " first (see the top of this file).")
 
     nse = read_nse_equity(eq_path)
+    main_count = len(nse)
+    sme_path = os.path.join(RAW, "SME_EQUITY_L.csv")
+    sme = read_nse_equity(sme_path) if os.path.exists(sme_path) else {}
+    for sym, name in sme.items():
+        nse.setdefault(sym, name)       # a symbol on both lists keeps its main-board name
     changes = read_symbol_changes(os.path.join(RAW, "symbolchange.csv"))
     bs = read_sitemaps(maps)
     prev, confirmed = read_previous(OUT)
@@ -239,6 +248,11 @@ def main():
         else:
             nse_unmatched[sym] = name
 
+    # Confirmed IDs are kept even for symbols not in EQUITY_L.csv (an SME stock, for example)
+    for sym, cid in confirmed.items():
+        if sym not in ids:
+            ids[sym], source[sym] = cid, "confirmed"
+
     used = set(ids.values())
     bs_unmatched = {cid: slug_to_name(slug) for cid, slug in sorted(bs.items(), key=lambda x: int(x[0])) if cid not in used}
 
@@ -258,7 +272,8 @@ def main():
     for s in source.values():
         count[s] = count.get(s, 0) + 1
     dropped = sorted(s for s in prev if changes.get(s, s) not in nse)
-    print("NSE symbols (main board):       %5d" % len(nse))
+    print("NSE symbols:                     %5d  (main board %d, SME %s)" % (
+        len(nse), main_count, len(nse) - main_count if sme else "not included: SME_EQUITY_L.csv not in data_raw"))
     print("Business Standard companies:     %5d" % len(bs))
     print("Symbols with an ID:              %5d  (%s)" % (len(ids), ", ".join("%s %d" % kv for kv in sorted(count.items()))))
     print("Symbols without an ID:           %5d  (the page will suggest matches)" % len(nse_unmatched))

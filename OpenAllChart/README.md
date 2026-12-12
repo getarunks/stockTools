@@ -39,7 +39,7 @@ Everything runs in your browser. There is no server of our own: the pages are st
 | `OpenAllChartInk.html` | The main tool page: open charts in batches, 52W highs, My lists, setup. |
 | `fundamentals.html` | The fundamentals page for one stock. Opened by the **📊 Fundamentals** bookmark. |
 | `bs_ids.js` | Shared code used by both pages: NSE symbol → Business Standard ID lookups, suggestions, remembering new IDs, building an updated ID file. Must stay next to the two pages. |
-| `bs_company_ids.json` | NSE symbol → Business Standard company ID, for about 2,600 NSE main-board stocks. Rebuilt quarterly. |
+| `bs_company_ids.json` | NSE symbol → Business Standard company ID, for NSE main-board and SME stocks. Rebuilt quarterly. |
 | `update_bs_data.py` | Rebuilds `bs_company_ids.json` from fresh downloads (see [quarterly update](#3-the-business-standard-id-list-quarterly)). Python 3, standard library only. |
 | `StockListsSheet.gs` | The Google Apps Script that stores **My lists** in your Google Sheet. Google runs the copy you paste into the Sheet; this file is the reference copy. |
 | `data_raw/` | Your quarterly downloads for `update_bs_data.py`. **Not committed** (see `.gitignore` at the repo root). |
@@ -189,15 +189,16 @@ Avoid **New deployment** for updates: it creates a second web app with a **new U
 
 Once a quarter (or after a busy listing season), rebuild `bs_company_ids.json` so new listings, renamed symbols and renamed companies are covered.
 
-**Step 1. Download 7 files into `OpenAllChart/data_raw/`.** In Chrome, right-click each link → **Save link as…**, keep the names:
+**Step 1. Download 8 files into `OpenAllChart/data_raw/`.** In Chrome, right-click each link → **Save link as…**, keep the names:
 
 | File | Link |
 |---|---|
 | Business Standard sitemap 1–5 | https://www.business-standard.com/sitemap/market-stock-sitemap-1.xml (and `-2` to `-5`) |
-| NSE symbols and company names | https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv |
+| NSE main-board symbols and company names | https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv |
+| NSE SME (Emerge) symbols and company names | https://nsearchives.nseindia.com/emerge/corporates/content/SME_EQUITY_L.csv |
 | NSE symbol changes | https://nsearchives.nseindia.com/content/equities/symbolchange.csv |
 
-If an NSE link won't download directly, use the same files from NSE's [Securities available for Trading](https://www.nseindia.com/market-data/securities-available-for-trading) page ("Securities available for Equity segment" and "Changes in Symbols"). The sitemap list itself is at https://www.business-standard.com/sitemap/market-sitemap.xml in case the number of files changes; the script reads every `market-stock-sitemap-*.xml` it finds.
+If an NSE link won't download directly, use the same files from NSE's [Securities available for Trading](https://www.nseindia.com/market-data/securities-available-for-trading) page ("Securities available for Equity segment", "Securities available for trading in SME" and "Changes in Symbols"). The sitemap list itself is at https://www.business-standard.com/sitemap/market-sitemap.xml in case the number of files changes; the script reads every `market-stock-sitemap-*.xml` it finds.
 
 **Step 2. Run the script:**
 ```
@@ -207,7 +208,7 @@ python3 update_bs_data.py
 
 **Step 3. Read the report:**
 ```
-NSE symbols (main board):        2648
+NSE symbols:                     2648  (main board 2648, SME not included: SME_EQUITY_L.csv not in data_raw)
 Business Standard companies:      6197
 Symbols with an ID:               2641  (name 2616, previous 22, renamed 3)
 Symbols without an ID:               7  (the page will suggest matches)
@@ -215,12 +216,14 @@ Previous pairs no longer on NSE:  4845  (delisted or merged; dropped)
 Conflicts to check:                  1
 ```
 
+(This example is from the first run, before the SME list was added. With `SME_EQUITY_L.csv` in `data_raw`, the first line shows the SME count too.)
+
 | Line | Meaning |
 |---|---|
 | **name** | NSE company name matched exactly one Business Standard company name. |
 | **previous** | Kept from the previous file (Business Standard IDs don't change). |
 | **renamed** | Previous pair carried to a new NSE symbol using `symbolchange.csv`. |
-| **confirmed** | IDs you added through the page's "Download updated bs_company_ids.json". Never overwritten. |
+| **confirmed** | IDs you added through the page's "Download updated bs_company_ids.json" (or by hand). Never overwritten, and kept even if the symbol is on neither NSE list. |
 | **without an ID** | No safe match. The fundamentals page suggests likely companies for these (see below). |
 | **no longer on NSE** | Old pairs for symbols NSE no longer lists. Dropped. |
 | **Conflicts** | The name match and the previous pair disagree. The name match is used. |
@@ -284,7 +287,7 @@ To replace one: drag the new button from the tool page, then right-click the old
 - **Light use only.** Each 📊 Fundamentals click makes two requests (consolidated and standalone), the same as visiting the page.
 - **EPS is not adjusted** for bonuses or splits, in quarterly or yearly figures. Growth tiles and charts can show false drops around such events.
 - **Net profit** uses profit after minority interest where available (the profit that belongs to the company's shareholders).
-- **Main board only.** NSE SME (Emerge) stocks are not in the ID list.
+- **SME stocks report half-yearly,** so their fundamentals page usually has yearly results and ratios but no quarterly section. Business Standard may also have only standalone figures for them.
 - **Settings are per browser and per site:** the Sheet URL, IDs remembered between refreshes, and opened fundamentals live in the browser where you used them.
 - **This is a research aid, not investment advice.**
 
