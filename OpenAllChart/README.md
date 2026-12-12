@@ -4,7 +4,7 @@ A small set of browser tools for working through Indian stocks quickly:
 
 - open ChartInk charts for a whole list of stocks, in batches of tabs
 - pull **today's NSE 52-week highs** into that list with one bookmark click
-- keep stocks in three stage lists (**Initial**, **Consolidation**, **Ready**) saved in a Google Sheet
+- keep stocks in three stage lists (**Initial**, **Consolidation**, **Ready**) saved in a Google Sheet, with each stock's market cap colour-coded by size
 - see **fundamentals** for any stock (results, growth, ratios, cash flow, shareholding) with charts, using Business Standard's data
 
 **Live page:** https://getarunks.github.io/stockTools/OpenAllChart/OpenAllChartInk.html
@@ -77,7 +77,7 @@ Show the bookmarks bar (Chrome: **Cmd+Shift+B**), then drag each button from the
 |---|---|---|---|
 | **NSE 52W → Tool page** | Settings row → "One-time setup: the NSE 52W bookmark" | NSE's 52-week-high page | Sends today's full 52W-high list back to the tool page and closes the NSE tab. |
 | **★ Add to my list** | My lists → Setup, step 6 (after saving the Sheet URL) | Any ChartInk chart | Adds the stock to a stage, moves it, or removes it. |
-| **📊 Fundamentals** | My lists → Setup, last step | A company's page on Business Standard | Reads the company's figures and opens `fundamentals.html` with them. |
+| **📊 Fundamentals** | My lists → Setup, last step | A company's page on Business Standard, or the tab opened by **Update market caps** | Reads the company's figures and opens `fundamentals.html` with them. On the **Update market caps** tab, reads the market cap of every stock in your lists instead. |
 
 ---
 
@@ -99,7 +99,18 @@ Show the bookmarks bar (Chrome: **Cmd+Shift+B**), then drag each button from the
 
 - On a ChartInk chart you like, click **★ Add to my list** and pick **Initial**, **Consolidation** or **Ready**. Clicking it on a stock already in a list lets you move or remove it.
 - On the tool page, **My lists** shows the three stages. SME stocks (NSE Emerge) are marked **(SME)** after the name. Hover over a stock's name to see when it was added and since when it has been at its stage. Use **Move to…**, **×** (remove) and **Open charts** (opens that stage's charts in batches). The panel refreshes when you return to the tab.
-- The lists are rows in the Sheet's **Lists** tab (Symbol, Stage, Added, Stage since); you can edit them there too.
+- Each stock shows its **market cap** after the name, e.g. `TCS ₹9.6 L Cr`, `₹12.3K Cr`, `₹850 Cr`, coloured by size:
+  - **amber**: under ₹1,000 Cr
+  - **green**: ₹1,000–10,000 Cr
+  - **blue**: above ₹10,000 Cr
+  - **grey**: the figure is more than 30 days old
+
+  Hover over it for the exact figure and its date. A stock shows no figure until one has been read (see below).
+- **Where market caps come from** (saved only for stocks in your lists):
+  - whenever the **📊 Fundamentals** bookmark shows a stock that is in your lists, its market cap is saved;
+  - adding a stock with the stage buttons on the fundamentals page saves its market cap with it;
+  - **Update market caps** (My lists) refreshes all of them at once: it opens Business Standard in a new tab; click the **📊 Fundamentals** bookmark there. It reads each stock's market cap (one small request per stock, about half a second apart), saves them, and closes the tab. Stocks without a Business Standard ID are skipped.
+- The lists are rows in the Sheet's **Lists** tab (Symbol, Stage, Added, Stage since, Market cap (Cr), Market cap date); you can edit them there too. Removing a stock removes its market cap.
 
 ### Fundamentals
 
@@ -258,6 +269,7 @@ This also fixes a renamed symbol: using the bookmark on that company's page reme
 | Change | NSE 52W → Tool page | ★ Add to my list | 📊 Fundamentals |
 |---|---|---|---|
 | Pages moved to another folder or site | no | no | **yes** (it contains the fundamentals page address) |
+| Market cap update added (December 2026) | no | no | **yes**, once, so it knows the update mode |
 | New Sheet web app URL (a "New deployment") | no | **yes** | no |
 | Bookmark code changed in a commit | yes, if that bookmark changed | yes, if changed | yes, if changed |
 | Switching between localhost and the live site | no | no | **yes**, use the one dragged from the site you want |
@@ -280,6 +292,10 @@ To replace one: drag the new button from the tool page, then right-click the old
 | Fundamentals bookmark: "Open a company's page on Business Standard" | It works on a company's share price page (address contains `share-price-<number>`), not on news or index pages. |
 | Fundamentals bookmark: "Could not read fundamentals: HTTP …" | Business Standard refused or changed its data service. Try again later; if it persists, the bookmark needs updating. |
 | Fundamentals open the **localhost** page | That bookmark was dragged from the local test page. Drag it again from the live page. |
+| Update market caps: "Start from the Update market caps button…" | The bookmark was clicked on a Business Standard tab not opened by the button. Click **Update market caps** on the tool page and use the tab it opens. |
+| Update market caps: "Your tool page did not answer" | The tool page tab was closed or reloaded. Click **Update market caps** again. Also check your 📊 Fundamentals bookmark is the current one (drag it again from Setup). |
+| "Could not save market caps: Unknown action" | The deployed Sheet script is older: [publish a new version](#2-the-google-sheet-script) of `StockListsSheet.gs`. |
+| A stock never shows a market cap | It has no Business Standard ID yet, or Business Standard has no figure for it. Open its fundamentals once to check. |
 | EPS growth negative while profit grows strongly | Usually a **bonus issue or split**: Business Standard keeps EPS as reported, not adjusted. Compare the implied share count (net profit ÷ EPS) before and after; trust net profit growth. Example: Cupid's 4:1 bonus (record date 9 March 2026) made its share count five times larger. |
 
 ---

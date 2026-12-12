@@ -8,8 +8,9 @@
  * Keep the web app URL private: anyone who has it can read and change the lists.
  *
  * The lists are kept in a sheet tab named "Lists" with the columns
- *   Symbol | Stage | Added | Stage since
- * You can view or edit it by hand too.
+ *   Symbol | Stage | Added | Stage since | Market cap (Cr) | Market cap date
+ * You can view or edit it by hand too. Market caps are saved only for stocks in
+ * the lists (by the fundamentals page and by "Update market caps").
  *
  * After changing this code: Deploy > Manage deployments > edit (pencil) >
  * Version: New version > Deploy. The web app URL stays the same.
@@ -18,6 +19,8 @@
 var SHEET_NAME = 'Lists';
 var STAGES = ['initial', 'consolidation', 'ready'];
 var TIME_ZONE = 'Asia/Kolkata';
+var HEADERS = ['Symbol', 'Stage', 'Added', 'Stage since', 'Market cap (Cr)', 'Market cap date'];
+var COLS = HEADERS.length;
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -27,11 +30,14 @@ function doGet(e) {
       case 'list':
         out = { ok: true, items: readAll_() };
         break;
-      case 'add':      // add a stock, or move it if it is already in a list
-        out = withLock_(function () { return upsert_(p.symbol, p.stage); });
+      case 'add':      // add a stock, or move it if it is already in a list (optionally with its market cap)
+        out = withLock_(function () { return upsert_(p.symbol, p.stage, p.mcap, p.mcapAt); });
         break;
       case 'remove':
         out = withLock_(function () { return remove_(p.symbol); });
+        break;
+      case 'setmcaps': // market caps for several stocks: data = [[symbol, crore, ISO time], ...]
+        out = withLock_(function () { return setMcaps_(JSON.parse(p.data || '[]')); });
         break;
       default:
         out = { ok: false, error: 'Unknown action' };
@@ -48,9 +54,14 @@ function sheet_() {
   var sh = ss.getSheetByName(SHEET_NAME);
   if (!sh) {
     sh = ss.insertSheet(SHEET_NAME);
-    sh.getRange(1, 1, 1, 4).setValues([['Symbol', 'Stage', 'Added', 'Stage since']]).setFontWeight('bold');
     sh.setFrozenRows(1);
-    sh.getRange('A:D').setNumberFormat('@'); // keep everything as plain text
+    sh.getRange('A:F').setNumberFormat('@'); // keep everything as plain text
+  }
+  // Add the market cap headings to sheets made by the older version
+  var head = sh.getRange(1, 1, 1, COLS).getDisplayValues()[0];
+  if (head.join('|') !== HEADERS.join('|')) {
+    sh.getRange(1, 1, 1, COLS).setValues([HEADERS]).setFontWeight('bold');
+    sh.getRange('E:F').setNumberFormat('@');
   }
   return sh;
 }
@@ -59,9 +70,12 @@ function readAll_() {
   var sh = sheet_();
   var n = sh.getLastRow() - 1;
   if (n < 1) return [];
-  return sh.getRange(2, 1, n, 4).getDisplayValues()
+  return sh.getRange(2, 1, n, COLS).getDisplayValues()
     .filter(function (r) { return r[0]; })
-    .map(function (r) { return { symbol: r[0], stage: r[1], added: r[2], stageSince: r[3] }; });
+    .map(function (r) {
+      return { symbol: r[0], stage: r[1], added: r[2], stageSince: r[3],
+               mcap: r[4] === '' ? null : Number(r[4]), mcapDate: r[5] || null };
+    });
 }
 
 function cleanSymbol_(s) {
@@ -74,6 +88,15 @@ function now_() {
   return Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM-dd HH:mm');
 }
 
+// A market cap value and its time as they are stored, or null if not usable
+function cleanMcap_(mcap, at) {
+  var v = Number(mcap);
+  if (mcap === undefined || mcap === null || mcap === '' || !isFinite(v) || v <= 0) return null;
+  var d = at ? new Date(at) : new Date();
+  if (isNaN(d.getTime())) d = new Date();
+  return [String(Math.round(v * 100) / 100), Utilities.formatDate(d, TIME_ZONE, 'yyyy-MM-dd HH:mm')];
+}
+
 function findRow_(sh, symbol) {
   var n = sh.getLastRow() - 1;
   if (n < 1) return -1;
@@ -84,17 +107,19 @@ function findRow_(sh, symbol) {
   return -1;
 }
 
-function upsert_(symbol, stage) {
+function upsert_(symbol, stage, mcap, mcapAt) {
   symbol = cleanSymbol_(symbol);
   stage = String(stage || '').toLowerCase();
   if (STAGES.indexOf(stage) < 0) throw new Error('Invalid stage: ' + stage);
   var sh = sheet_();
   var row = findRow_(sh, symbol);
   var t = now_();
+  var m = cleanMcap_(mcap, mcapAt);
   if (row < 0) {
-    sh.appendRow([symbol, stage, t, t]);
+    sh.appendRow([symbol, stage, t, t, m ? m[0] : '', m ? m[1] : '']);
     return { ok: true, result: 'added', symbol: symbol, stage: stage };
   }
+  if (m) sh.getRange(row, 5, 1, 2).setValues([m]);
   var old = sh.getRange(row, 2).getDisplayValue();
   if (old === stage) return { ok: true, result: 'unchanged', symbol: symbol, stage: stage };
   sh.getRange(row, 2).setValue(stage);
@@ -109,6 +134,23 @@ function remove_(symbol) {
   if (row < 0) return { ok: true, result: 'not-found', symbol: symbol };
   sh.deleteRow(row);
   return { ok: true, result: 'removed', symbol: symbol };
+}
+
+// Saves market caps only for stocks that are in the lists; others are ignored
+function setMcaps_(rows) {
+  if (!Array.isArray(rows)) throw new Error('Invalid market cap data');
+  var sh = sheet_();
+  var saved = [], skipped = [];
+  rows.forEach(function (r) {
+    var symbol;
+    try { symbol = cleanSymbol_(r[0]); } catch (e) { return; }
+    var m = cleanMcap_(r[1], r[2]);
+    var row = m ? findRow_(sh, symbol) : -1;
+    if (row < 0) { skipped.push(symbol); return; }
+    sh.getRange(row, 5, 1, 2).setValues([m]);
+    saved.push(symbol);
+  });
+  return { ok: true, saved: saved, skipped: skipped };
 }
 
 function withLock_(fn) {
