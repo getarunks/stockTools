@@ -115,7 +115,7 @@ Show the bookmarks bar (Chrome: **Cmd+Shift+B**), then drag each button from the
 ### Fundamentals
 
 1. Click **📊** next to a stock in My lists. Its Business Standard page opens.
-2. Click the **📊 Fundamentals** bookmark. A new tab shows its fundamentals.
+2. Click the **📊 Fundamentals** bookmark. A new tab shows its fundamentals, and the Business Standard tab closes by itself. (Chrome only lets a page close tabs that a page opened, so a Business Standard tab you opened yourself stays open.)
 
 You can also use the bookmark on any Business Standard company page you find yourself.
 

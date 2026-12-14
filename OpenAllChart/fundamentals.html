@@ -327,6 +327,10 @@ window.addEventListener("message", function (e) {
 	try { sessionStorage.setItem(storeKey(d.id), JSON.stringify(d)); } catch (err) {}
 	show();
 	rememberId(d);
+	// The Business Standard tab has done its job: close it. Chrome allows this only for tabs
+	// opened by a page (the 📊 button or a link here); a tab you opened yourself stays open.
+	var bsTab = e.source;
+	setTimeout(function () { try { bsTab.close(); } catch (err) {} window.focus(); }, 300);
 });
 
 function rememberId(d) {
