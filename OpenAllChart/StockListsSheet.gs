@@ -12,11 +12,19 @@
  * You can view or edit it by hand too. Market caps are saved only for stocks in
  * the lists (by the fundamentals page and by "Update market caps").
  *
+ * US stocks (OpenAllChartUS.html) go in their own tab, "US Lists", with the columns
+ *   Symbol | Stage | Added | Stage since | Market cap ($B)
+ * The market cap there is a GOOGLEFINANCE formula, so Google keeps it up to date.
+ * The US page sends market=us with every call; without it you get the India lists.
+ *
  * After changing this code: Deploy > Manage deployments > edit (pencil) >
  * Version: New version > Deploy. The web app URL stays the same.
  */
 
 var SHEET_NAME = 'Lists';
+var US_SHEET_NAME = 'US Lists';
+var US_HEADERS = ['Symbol', 'Stage', 'Added', 'Stage since', 'Market cap ($B)'];
+var US_MCAP_FORMULA = '=IFERROR(GOOGLEFINANCE(RC1,"marketcap")/1E9,"")';
 var STAGES = ['initial', 'consolidation', 'ready'];
 var TIME_ZONE = 'Asia/Kolkata';
 var HEADERS = ['Symbol', 'Stage', 'Added', 'Stage since', 'Market cap (Cr)', 'Market cap date'];
@@ -26,6 +34,7 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   var out;
   try {
+    if (p.market === 'us') return json_(doUs_(p));
     switch (p.action) {
       case 'list':
         out = { ok: true, items: readAll_() };
@@ -45,8 +54,92 @@ function doGet(e) {
   } catch (err) {
     out = { ok: false, error: String(err && err.message || err) };
   }
+  return json_(out);
+}
+
+function json_(out) {
   return ContentService.createTextOutput(JSON.stringify(out))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+// ---- US lists ----
+// Every US answer carries market: 'us', so the US page can tell it is talking to this version
+function doUs_(p) {
+  var r = doUsAction_(p);
+  r.market = 'us';
+  return r;
+}
+
+function doUsAction_(p) {
+  try {
+    switch (p.action) {
+      case 'list':
+        return { ok: true, items: usReadAll_() };
+      case 'add':
+        return withLock_(function () { return usUpsert_(p.symbol, p.stage); });
+      case 'remove':
+        return withLock_(function () { return usRemove_(p.symbol); });
+      default:
+        return { ok: false, error: 'Unknown action' };
+    }
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  }
+}
+
+function usSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(US_SHEET_NAME);
+  if (!sh) {
+    sh = ss.insertSheet(US_SHEET_NAME);
+    sh.setFrozenRows(1);
+    sh.getRange('A:D').setNumberFormat('@'); // plain text
+    sh.getRange('E:E').setNumberFormat('0.00');
+    sh.getRange(1, 1, 1, US_HEADERS.length).setValues([US_HEADERS]).setFontWeight('bold');
+  }
+  return sh;
+}
+
+function usReadAll_() {
+  var sh = usSheet_();
+  var n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  return sh.getRange(2, 1, n, US_HEADERS.length).getValues()
+    .filter(function (r) { return r[0]; })
+    .map(function (r) {
+      var b = Number(r[4]);
+      return { symbol: String(r[0]), stage: String(r[1]), added: String(r[2]), stageSince: String(r[3]),
+               mcapB: (r[4] === '' || !isFinite(b) || b <= 0) ? null : Math.round(b * 1000) / 1000 };
+    });
+}
+
+function usUpsert_(symbol, stage) {
+  symbol = cleanSymbol_(symbol);
+  stage = String(stage || '').toLowerCase();
+  if (STAGES.indexOf(stage) < 0) throw new Error('Invalid stage: ' + stage);
+  var sh = usSheet_();
+  var row = findRow_(sh, symbol);
+  var t = now_();
+  if (row < 0) {
+    sh.appendRow([symbol, stage, t, t]);
+    sh.getRange(sh.getLastRow(), 5).setFormulaR1C1(US_MCAP_FORMULA);
+    return { ok: true, result: 'added', symbol: symbol, stage: stage };
+  }
+  if (!sh.getRange(row, 5).getFormula()) sh.getRange(row, 5).setFormulaR1C1(US_MCAP_FORMULA);
+  var old = sh.getRange(row, 2).getDisplayValue();
+  if (old === stage) return { ok: true, result: 'unchanged', symbol: symbol, stage: stage };
+  sh.getRange(row, 2).setValue(stage);
+  sh.getRange(row, 4).setValue(t);
+  return { ok: true, result: 'moved', symbol: symbol, stage: stage, from: old };
+}
+
+function usRemove_(symbol) {
+  symbol = cleanSymbol_(symbol);
+  var sh = usSheet_();
+  var row = findRow_(sh, symbol);
+  if (row < 0) return { ok: true, result: 'not-found', symbol: symbol };
+  sh.deleteRow(row);
+  return { ok: true, result: 'removed', symbol: symbol };
 }
 
 function sheet_() {

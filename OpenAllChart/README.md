@@ -6,6 +6,7 @@ A small set of browser tools for working through Indian stocks quickly:
 - pull **today's NSE 52-week highs** into that list with one bookmark click
 - keep stocks in three stage lists (**Initial**, **Consolidation**, **Ready**) saved in a Google Sheet, with each stock's market cap colour-coded by size
 - see **fundamentals** for any stock (results, growth, ratios, cash flow, shareholding) with charts, using Business Standard's data
+- a **US version** for Nasdaq stocks, run on your own Mac (see [US stocks](#us-stocks))
 
 **Live page:** https://getarunks.github.io/stockTools/OpenAllChart/OpenAllChartInk.html
 (the old address, `stockTools/OpenAllChartInk.html`, forwards here)
@@ -29,6 +30,7 @@ Everything runs in your browser. There is no server of our own: the pages are st
 6. [Troubleshooting](#troubleshooting)
 7. [Data notes and limits](#data-notes-and-limits)
 8. [Reference: bs_company_ids.json](#reference-bs_company_idsjson)
+9. [US stocks](#us-stocks)
 
 ---
 
@@ -42,6 +44,9 @@ Everything runs in your browser. There is no server of our own: the pages are st
 | `bs_company_ids.json` | NSE symbol → Business Standard company ID, for NSE main-board and SME stocks. Rebuilt quarterly. |
 | `update_bs_data.py` | Rebuilds `bs_company_ids.json` from fresh downloads (see [quarterly update](#3-the-business-standard-id-list-quarterly)). Python 3, standard library only. |
 | `StockListsSheet.gs` | The Google Apps Script that stores **My lists** in your Google Sheet. Google runs the copy you paste into the Sheet; this file is the reference copy. |
+| `OpenAllChartUS.html` | The US tool page (Nasdaq 52-week highs, charts on Finviz / StockCharts / TradingView, My US lists). Runs through `us_server.py`, see [US stocks](#us-stocks). |
+| `us_server.py` | Small local server for the US page: serves it on your Mac and hands it the newest Barchart CSV from Downloads. Python 3, standard library only. |
+| `Start_US_tool.command` | Double-click (Mac) to start `us_server.py` and open the US page. |
 | `data_raw/` | Your quarterly downloads for `update_bs_data.py`. **Not committed** (see `.gitignore` at the repo root). |
 | `../img/background.png` | Background picture, shared with the other tools in this repo. |
 
@@ -338,3 +343,71 @@ To replace one: drag the new button from the tool page, then right-click the old
 | `sme` | Symbols from NSE's SME list (and not on the main board). Used for the (SME) tag and badge. Updated by each rebuild, so a company that moves to the main board loses the tag. |
 
 The pages also accept the older flat format (`{"TCS": 5400, …}`), and the script reads either format as the previous file.
+
+---
+
+## US stocks
+
+`OpenAllChartUS.html` does the same daily job for **Nasdaq** stocks:
+
+- **52-week highs** come from Barchart's *Nasdaq 52-Week New Highs* page, using Barchart's own **Download** button (a CSV file).
+- **Charts** open on the site you pick in **Charts on:**: Finviz (the default: candles, volume and the 20/50/200-day moving averages with no setup), StockCharts or TradingView. The page remembers your choice. A free StockCharts account can't keep your own chart settings; saving a default chart style needs a paid membership.
+- **My US lists** (Initial / Consolidation / Ready) are kept in the same Google Sheet, in a separate tab called **US Lists**.
+- **📊** opens the stock on Finviz for fundamentals.
+
+Unlike the India page, the US page runs **on your own Mac** rather than on GitHub Pages. A web page cannot read your Downloads folder on its own, so a small local program, `us_server.py`, does that for it.
+
+### Starting it
+
+- Double-click **`Start_US_tool.command`** in the `OpenAllChart` folder. A Terminal window opens and the page opens in your browser at `http://127.0.0.1:8001/OpenAllChartUS.html`. Leave the Terminal window open while you use the page, and close it when you are done.
+- Or, in Terminal: `python3 us_server.py` from the `OpenAllChart` folder.
+
+**The first time only:**
+1. macOS may need permission to run the starter. In Terminal, run
+   `chmod +x Start_US_tool.command` from the `OpenAllChart` folder.
+   If macOS then says it "cannot be opened", right-click it, choose **Open**, then **Open** again.
+2. Allow pop-ups for `127.0.0.1:8001` in Chrome (the same way as for the India page).
+3. Connect the Google Sheet: update the Sheet's script (see below), then paste your **Web app URL** under *Setup: Google Sheet* on the US page. It is the same URL as on the India page. The US page needs its own copy because it runs at a different address, and browsers keep saved settings separately for each address.
+
+### Daily use
+
+1. After the US market closes, click **1. Get today's Nasdaq 52W highs**. Barchart's page opens; click **Download** there. A free Barchart account allows **one download a day**.
+2. Chrome saves the file to Downloads as `nasdaq-52-week-new-highs-MM-DD-YYYY.csv`. The page notices it within about 10 seconds and loads it. You don't need to choose the file.
+3. Use the **filters** to drop stocks you would not trade. The defaults are price at least **$10**, volume at least **300,000** shares, and at most **5%** below the 52-week high. Your filter settings are remembered.
+4. Sort by clicking a column heading. **New highs** is how many new 52-week highs the stock has made recently, so a high number means it keeps making them.
+5. Click **2. Open charts** to open the passing stocks in batches (**Per click**), in the table's order.
+6. Use **Add to…** on a row to put a stock in one of your US lists. Stocks already in a list show their stage next to the symbol.
+
+If the page shows a list from an earlier day, it says so in orange.
+
+### What us_server.py does, and does not do
+
+- It listens on `127.0.0.1` only, so other computers on your network cannot reach it. It also refuses requests that are not addressed to `127.0.0.1` or `localhost`.
+- It serves the files in the `OpenAllChart` folder, except `.py` files.
+- From Downloads it reads **only** files named `nasdaq-52-week-new-highs-MM-DD-YYYY.csv` (including Chrome's `... (1).csv` copies). It picks the one with the newest date in its name. When two files have the same date, it picks the one saved last.
+- It never changes, moves or deletes anything. Old Barchart files can stay in Downloads, or you can delete them yourself.
+- Options: `--port 8001`, `--downloads /some/other/folder`, `--no-browser`.
+
+### Without the server
+
+If you open the page some other way (for example straight from the file, or from GitHub Pages), it can't see Downloads. In that case, open **Other ways to load a list**, then choose the CSV file by hand or paste tickers. Pasted tickers have no price or volume data, so the filters don't apply to them.
+
+### Market caps in My US lists
+
+When you add a stock, the Sheet script puts a `GOOGLEFINANCE(symbol, "marketcap")` formula in its row in the **US Lists** tab, so Google keeps the figure current. The page shows it as $850M, $3.9B or $1.2T, coloured by size:
+
+| Size | Colour |
+|---|---|
+| under $2B (small cap) | amber |
+| $2B to $10B (mid cap) | green |
+| above $10B (large cap) | blue |
+
+A newly added stock may show no market cap for a minute, until Google fills in the formula. If a ticker is not on Google Finance, it shows none.
+
+### Updating the Sheet script for US lists
+
+US support is in the same `StockListsSheet.gs`. The US page sends `market=us` with every call, and the India page's calls are unchanged. After pulling a new version:
+1. In the Sheet, open **Extensions → Apps Script**. Select all of the old code, delete it, paste in all of `StockListsSheet.gs`, and save.
+2. Click **Deploy → Manage deployments → ✏️ (Edit) → Version: New version → Deploy**. Do **not** use *New deployment*, which would give you a new URL.
+
+If the US page says *"the Sheet script is an older version"*, this step has not been done yet.

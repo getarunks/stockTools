@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Open All Charts (US)</title>
+<style>
+body { background-color: #cfe3f5; font-family: -apple-system, "Segoe UI", Arial, sans-serif; font-size: 15px; margin: 10px; }
+.card { background: #fff; border: 1px solid #6a8fb0; border-radius: 10px; padding: 10px 14px; margin: 10px 0; max-width: 1150px; }
+.big { color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 16px; font-weight: bold; cursor: pointer; }
+#hiTable { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 8px; }
+#hiTable th { text-align: right; padding: 5px 7px; border-bottom: 2px solid #c9d6ee; cursor: pointer; white-space: nowrap; user-select: none; background: #f6f9ff; position: sticky; top: 0; }
+#hiTable th.l, #hiTable td.l { text-align: left; }
+#hiTable td { text-align: right; padding: 4px 7px; border-top: 1px solid #e4e8f0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#hiTable tr.out td { color: #9aa3ad; }
+#hiTable tr.out td a { color: #8fa7c4; }
+#hiTable td.name { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.tag { font-size: 12px; border-radius: 4px; padding: 1px 6px; background: #e8f0fe; color: #0b3d91; }
+.num-in { width: 70px; }
+small.note { color: #555; }
+</style>
+</head>
+<body>
+
+<div class="card" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+<button type="button" id="get52w" class="big" style="background:#0F6E56;" title="Opens Barchart's Nasdaq 52-week highs. Click Download there; this page picks the file up by itself.">1. Get today's Nasdaq 52W highs</button>
+<button type="button" id="openChart" class="big" style="background:#185FA5;">2. Open charts</button>
+<label style="font-size:14px;">Charts on: <select id="chartSite" style="font-size:14px;padding:3px;"></select></label>
+<span id="progressShort" style="font-size:15px;color:#0b3d91;font-weight:bold;"></span>
+<span style="flex:1"></span>
+<a href="OpenAllChartInk.html" style="font-size:13px;">India tool &rarr;</a>
+</div>
+
+<div id="statusBox" class="card" style="border-left:5px solid #0b3d91;border-radius:4px;padding:8px 12px;">
+<span id="statusMsg">Looking for your Barchart file…</span>
+<div id="fileInfo" style="font-size:90%;color:#444;margin-top:3px;"></div>
+</div>
+
+<div class="card" style="font-size:92%;line-height:2.1;">
+<b>Filters</b> &nbsp;
+Price at least $<input type="number" id="fMinPrice" class="num-in" min="0" step="1">
+&nbsp; Volume at least <input type="number" id="fMinVol" class="num-in" style="width:95px;" min="0" step="50000">
+&nbsp; At most <input type="number" id="fMaxBelow" class="num-in" style="width:55px;" min="0" step="0.5">% below the 52W high
+&nbsp; <label><input type="checkbox" id="fShowAll"> show filtered-out stocks</label>
+<br>
+Per click: <input type="number" id="perClick" class="num-in" style="width:55px;" min="1">
+&nbsp; Start at #: <input type="number" id="startIndex" class="num-in" style="width:55px;" min="1">
+&nbsp; <button type="button" id="startOver">Start Over</button>
+&nbsp; <small class="note">Charts open in the table's order: click a column heading to sort.</small>
+<details style="line-height:1.5;margin-top:2px;">
+<summary>Other ways to load a list</summary>
+<div style="margin:6px 0;">
+Barchart CSV file: <input type="file" id="csvFile" accept=".csv,text/csv">
+<small class="note">(for when this page is not opened through us_server.py)</small><br>
+Or paste tickers (space or comma separated):<br>
+<textarea id="pasteBox" rows="2" cols="80" spellcheck="false" placeholder="AAPL MSFT NVDA"></textarea><br>
+<button type="button" id="usePaste">Use these tickers</button>
+<button type="button" id="backToFile">Back to the Barchart file</button>
+</div>
+</details>
+</div>
+
+<div class="card" style="padding-top:6px;">
+<div id="tableNote" style="font-size:90%;color:#444;"></div>
+<div style="max-height:560px;overflow:auto;">
+<table id="hiTable"><thead></thead><tbody></tbody></table>
+</div>
+<p id="openedSoFar" style="font-size:90%;color:#333;"></p>
+</div>
+
+<div id="myLists" class="card">
+<b style="font-size:115%;">My US lists</b>
+&nbsp; <button type="button" id="listsRefresh">Refresh</button>
+<span id="listsStatus" style="margin-left:8px;color:#0b3d91;"></span>
+<div id="listsColumns" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;"></div>
+<details id="listsSetup" style="margin-top:8px;">
+<summary>Setup: Google Sheet</summary>
+<ol style="margin:6px 0 0 0;line-height:1.6;">
+<li>Use the same Google Sheet as your India lists. Its script must be the updated
+<a href="https://github.com/getarunks/stockTools/blob/master/OpenAllChart/StockListsSheet.gs" target="_blank" rel="noopener">StockListsSheet.gs</a>
+(with US support): paste it in <b>Extensions &rarr; Apps Script</b>, then <b>Deploy &rarr; Manage deployments &rarr; &#9998; &rarr; Version: New version &rarr; Deploy</b>.</li>
+<li>Paste the same <b>Web app URL</b> here (this page keeps its own copy, because it runs at a different address):<br>
+<input type="text" id="listsApiUrl" size="70" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec">
+<button type="button" id="listsApiSave">Save</button>
+<br><small class="note">Keep this URL private. It is saved only in this browser, not on GitHub.</small></li>
+<li>US stocks go in a separate tab of the Sheet, <b>US Lists</b>, which the script creates by itself. Google fills in the market cap there with <code>GOOGLEFINANCE</code>.</li>
+</ol>
+</details>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+var BARCHART_PAGE = "https://www.barchart.com/stocks/highs-lows?screener=nasdaq";
+var LISTS_API_KEY = "usListsApiUrl";
+var FILTER_KEY = "usFilters";
+var POLL_MS = 10000;
+var LIST_STAGES = [{ id: "initial", label: "Initial" }, { id: "consolidation", label: "Consolidation" }, { id: "ready", label: "Ready" }];
+var DEFAULT_FILTERS = { minPrice: 10, minVol: 300000, maxBelow: 5, showAll: false, perClick: 15 };
+
+// Where charts open. Add a site here and it appears in the "Charts on" menu.
+var CHART_SITES = [
+	{ id: "finviz", label: "Finviz", url: function (s) { return "https://finviz.com/stock?t=" + s + "&ty=c&ta=1&p=d"; } },
+	{ id: "stockcharts", label: "StockCharts", url: function (s) { return "https://stockcharts.com/sc3/ui/?s=" + s; } },
+	{ id: "tradingview", label: "TradingView", url: function (s) { return "https://www.tradingview.com/chart/?symbol=" + s; } }
+];
+var CHART_SITE_KEY = "usChartSite";
+function chartSite() {
+	var id = load(CHART_SITE_KEY);
+	return CHART_SITES.find(function (c) { return c.id === id; }) || CHART_SITES[0];
+}
+function chartUrl(sym) { return chartSite().url(encodeURIComponent(sym)); }
+function finvizUrl(sym) { return "https://finviz.com/quote.ashx?t=" + encodeURIComponent(sym); }
+
+function store(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function escHtml(s) {
+	return String(s).replace(/[&<>"']/g, function (c) {
+		return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+	});
+}
+function $(id) { return document.getElementById(id); }
+
+// ---------------------------------------------------------------------------
+// Reading Barchart's CSV
+// ---------------------------------------------------------------------------
+function parseCsv(text) {
+	var rows = [], row = [], f = "", q = false;
+	for (var i = 0; i < text.length; i++) {
+		var c = text[i];
+		if (q) {
+			if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+			else f += c;
+		} else if (c === '"') q = true;
+		else if (c === ",") { row.push(f); f = ""; }
+		else if (c === "\n" || c === "\r") {
+			if (c === "\r" && text[i + 1] === "\n") i++;
+			row.push(f); rows.push(row); row = []; f = "";
+		} else f += c;
+	}
+	if (f !== "" || row.length) { row.push(f); rows.push(row); }
+	return rows.filter(function (r) { return r.length > 1 || (r[0] || "").trim() !== ""; });
+}
+function num(s) {
+	var v = parseFloat(String(s || "").replace(/[,%+$\s]/g, ""));
+	return isFinite(v) ? v : null;
+}
+// Returns { stocks: [...], asOf: "12-19-2026 07:33am CST" } or throws
+function readBarchart(text) {
+	var rows = parseCsv(text.replace(/^\uFEFF/, ""));
+	if (!rows.length) throw new Error("the file is empty");
+	var head = rows[0].map(function (h) { return h.trim().toLowerCase(); });
+	var col = function (name) { return head.indexOf(name.toLowerCase()); };
+	var iSym = col("Symbol");
+	if (iSym < 0) throw new Error("no Symbol column: is this a Barchart download?");
+	var iName = col("Name"), iLast = col("Latest"), iPct = col("%Change"), iVol = col("Volume"),
+		iHiN = col("52W #Hi"), iHi = col("52W %/High"), iLo = col("52W %/Low");
+	var stocks = [], asOf = "", seen = {};
+	rows.slice(1).forEach(function (r) {
+		var s = (r[iSym] || "").trim();
+		var m = /^Downloaded from Barchart\.com as of (.+)$/i.exec(s);
+		if (m) { asOf = m[1]; return; }
+		s = s.toUpperCase();
+		if (!/^[A-Z0-9.\-]{1,12}$/.test(s) || seen[s]) return;
+		seen[s] = true;
+		var hi = iHi >= 0 ? num(r[iHi]) : null;
+		stocks.push({
+			symbol: s, name: iName >= 0 ? r[iName] : "", price: iLast >= 0 ? num(r[iLast]) : null,
+			pct: iPct >= 0 ? num(r[iPct]) : null, vol: iVol >= 0 ? num(r[iVol]) : null,
+			newHighs: iHiN >= 0 ? num(r[iHiN]) : null,
+			below: hi === null ? null : Math.abs(hi), aboveLow: iLo >= 0 ? num(r[iLo]) : null
+		});
+	});
+	return { stocks: stocks, asOf: asOf };
+}
+
+// ---------------------------------------------------------------------------
+// Filters and table
+// ---------------------------------------------------------------------------
+var allStocks = [];        // everything in the current list
+var source = { kind: "none" }; // file | upload | paste
+var sortKey = "vol", sortDir = -1;
+var filters = (function () {
+	try { return Object.assign({}, DEFAULT_FILTERS, JSON.parse(load(FILTER_KEY) || "{}")); } catch (e) { return Object.assign({}, DEFAULT_FILTERS); }
+})();
+$("chartSite").innerHTML = CHART_SITES.map(function (c) { return '<option value="' + c.id + '">' + c.label + "</option>"; }).join("");
+$("chartSite").value = chartSite().id;
+$("chartSite").addEventListener("change", function () {
+	store(CHART_SITE_KEY, this.value);
+	renderTable();   // symbol links follow the choice too
+	renderLists();
+	setStatus("Charts will open on <b>" + chartSite().label + "</b>. " + statusBase);
+});
+$("fMinPrice").value = filters.minPrice;
+$("fMinVol").value = filters.minVol;
+$("fMaxBelow").value = filters.maxBelow;
+$("fShowAll").checked = !!filters.showAll;
+$("perClick").value = filters.perClick;
+$("startIndex").value = 1;
+
+function readFilters() {
+	var n = function (id, d) { var v = parseFloat($(id).value); return isFinite(v) && v >= 0 ? v : d; };
+	filters = { minPrice: n("fMinPrice", 0), minVol: n("fMinVol", 0), maxBelow: n("fMaxBelow", 100),
+		showAll: $("fShowAll").checked, perClick: Math.max(1, Math.round(n("perClick", 15))) };
+	store(FILTER_KEY, JSON.stringify(filters));
+}
+// Why a stock fails the filters ("" if it passes). Pasted tickers have no data, so they always pass.
+function failReason(s) {
+	if (source.kind === "paste") return "";
+	var why = [];
+	if (s.price !== null && s.price < filters.minPrice) why.push("price under $" + filters.minPrice);
+	if (s.vol !== null && s.vol < filters.minVol) why.push("volume under " + filters.minVol.toLocaleString("en-US"));
+	if (s.below !== null && s.below > filters.maxBelow) why.push("more than " + filters.maxBelow + "% below the high");
+	return why.join(", ");
+}
+function sorted(list) {
+	return list.slice().sort(function (a, b) {
+		var x = a[sortKey], y = b[sortKey];
+		if (x === y) return a.symbol < b.symbol ? -1 : 1;
+		if (x === null || x === undefined) return 1;
+		if (y === null || y === undefined) return -1;
+		return (x < y ? -1 : 1) * sortDir;
+	});
+}
+function passing() { return sorted(allStocks.filter(function (s) { return !failReason(s); })); }
+function filteredOut() { return sorted(allStocks.filter(function (s) { return failReason(s); })); }
+// The stocks that "Open charts" opens, in order: the passing ones, then (when
+// "show filtered-out stocks" is ticked) the filtered-out ones last
+function openList() { return filters.showAll ? passing().concat(filteredOut()) : passing(); }
+
+var COLUMNS = [
+	{ key: "symbol", label: "Symbol", l: true }, { key: "name", label: "Name", l: true },
+	{ key: "price", label: "Price" }, { key: "pct", label: "% chg" }, { key: "vol", label: "Volume" },
+	{ key: "newHighs", label: "New highs", tip: "How many new 52-week highs it has made (Barchart's 52W #Hi): a high number means it keeps making new highs" },
+	{ key: "below", label: "% below high" }, { key: "aboveLow", label: "% above low" }
+];
+function fmtVol(v) {
+	if (v === null) return "";
+	if (v >= 1e6) return (v / 1e6).toFixed(1) + "M";
+	if (v >= 1e3) return Math.round(v / 1e3) + "K";
+	return String(v);
+}
+function cell(s, k) {
+	var v = s[k];
+	if (v === null || v === undefined) return "";
+	if (k === "price") return "$" + v.toFixed(2);
+	if (k === "pct") return (v > 0 ? "+" : "") + v.toFixed(2) + "%";
+	if (k === "vol") return fmtVol(v);
+	if (k === "below") return v.toFixed(2) + "%";
+	if (k === "aboveLow") return "+" + Math.round(v) + "%";
+	return escHtml(v);
+}
+
+function renderTable() {
+	var noData = source.kind === "paste";
+	var cols = noData ? COLUMNS.slice(0, 1) : COLUMNS;
+	$("hiTable").tHead.innerHTML = "<tr><th>#</th>" + cols.map(function (c) {
+		var arrow = c.key === sortKey ? (sortDir > 0 ? " &#9650;" : " &#9660;") : "";
+		return '<th data-sort="' + c.key + '"' + (c.l ? ' class="l"' : "") + (c.tip ? ' title="' + escHtml(c.tip) + '"' : "") + ">" + c.label + arrow + "</th>";
+	}).join("") + '<th class="l">Add to list</th><th></th></tr>';
+	var pass = passing(), out = filteredOut();
+	var rowsHtml = function (list, isOut, startN) {
+		return list.map(function (s, i) {
+			var inList = listsItems.find(function (x) { return x.symbol === s.symbol; });
+			var stage = inList ? LIST_STAGES.find(function (o) { return o.id === inList.stage; }) : null;
+			var sym = escHtml(s.symbol);
+			return "<tr" + (isOut ? ' class="out" title="Filtered out: ' + escHtml(failReason(s)) + '"' : "") + ">" +
+				"<td>" + (startN + i) + "</td>" +
+				cols.map(function (c) {
+					if (c.key === "symbol") return '<td class="l"><a href="' + chartUrl(s.symbol) + '" target="_blank" rel="noopener" style="font-weight:bold;">' + sym + "</a>" +
+						(stage ? ' <span class="tag" title="In your ' + stage.label + ' list">' + stage.label + "</span>" : "") + "</td>";
+					if (c.key === "name") return '<td class="l name" title="' + escHtml(s.name || "") + '">' + escHtml(s.name || "") + "</td>";
+					return "<td>" + cell(s, c.key) + "</td>";
+				}).join("") +
+				'<td class="l"><select data-add="' + sym + '" style="font-size:12px;"><option value="">' + (stage ? "Move to…" : "Add to…") + "</option>" +
+				LIST_STAGES.filter(function (o) { return !stage || o.id !== stage.id; }).map(function (o) { return '<option value="' + o.id + '">' + o.label + "</option>"; }).join("") +
+				"</select></td>" +
+				'<td><a href="' + finvizUrl(s.symbol) + '" target="_blank" rel="noopener" title="Fundamentals on Finviz" style="text-decoration:none;">&#128202;</a></td></tr>';
+		}).join("");
+	};
+	$("hiTable").tBodies[0].innerHTML = rowsHtml(pass, false, 1) + (filters.showAll ? rowsHtml(out, true, pass.length + 1) : "");
+	$("tableNote").innerHTML = !allStocks.length ? "" :
+		noData ? allStocks.length + " pasted tickers." :
+		"<b>" + pass.length + "</b> of " + allStocks.length + " stocks pass your filters" +
+		(out.length ? (filters.showAll ? " (filtered-out ones are greyed and open last; hover for why)." : " (" + out.length + " hidden: tick <i>show filtered-out stocks</i> to see them).") : ".");
+	updateProgress();
+}
+
+$("hiTable").tHead.addEventListener("click", function (e) {
+	var th = e.target.closest("th[data-sort]");
+	if (!th) return;
+	var k = th.getAttribute("data-sort");
+	if (k === sortKey) sortDir = -sortDir; else { sortKey = k; sortDir = (k === "symbol" || k === "name" || k === "below") ? 1 : -1; }
+	resetOpening();
+	renderTable();
+});
+["fMinPrice", "fMinVol", "fMaxBelow", "fShowAll", "perClick"].forEach(function (id) {
+	$(id).addEventListener("input", function () { readFilters(); if (id !== "perClick" && id !== "fShowAll") resetOpening(); renderTable(); });
+	$(id).addEventListener("change", function () { readFilters(); renderTable(); });
+});
+
+// ---------------------------------------------------------------------------
+// Opening charts in batches
+// ---------------------------------------------------------------------------
+var opened = 0, openedNames = [], openedKey = "";
+function listKey() { return openList().map(function (s) { return s.symbol; }).join(" "); }
+function resetOpening() { opened = 0; openedNames = []; openedKey = listKey(); $("openedSoFar").innerHTML = ""; updateProgress(); }
+function updateProgress() {
+	var total = openList().length, el = $("progressShort");
+	if (!total) { el.textContent = ""; return; }
+	el.textContent = opened >= total ? "All " + total + " opened" : opened > 0 ? "Opened " + opened + " of " + total : total + " stocks ready";
+}
+$("startOver").addEventListener("click", function () { $("startIndex").value = 1; resetOpening(); setStatus(statusBase); });
+
+$("openChart").addEventListener("click", function () {
+	var list = openList();
+	if (!list.length) {
+		setStatus(allStocks.length ? "No stock passes your filters. Loosen them, or tick <i>show filtered-out stocks</i> to see why." :
+			"No list yet. Click <b>Get today's Nasdaq 52W highs</b> and download the file there.");
+		return;
+	}
+	// Ticking or unticking "show filtered-out stocks" only adds or drops stocks at the end,
+	// so carry on where you were; any other change starts again from the top
+	var key = listKey();
+	if (key !== openedKey) {
+		var grew = openedKey === "" || key.indexOf(openedKey + " ") === 0, shrank = openedKey.indexOf(key + " ") === 0;
+		if (opened > 0 && (grew || shrank)) { openedKey = key; opened = Math.min(opened, list.length); }
+		else resetOpening();
+	}
+	if (opened === 0) {
+		var start = parseInt($("startIndex").value, 10);
+		opened = start > 1 ? Math.min(start - 1, list.length) : 0;
+	}
+	if (opened >= list.length) {
+		setStatus("<b>All done:</b> all " + list.length + " charts have been opened. Click <b>Start Over</b> to go again.");
+		return;
+	}
+	var batch = list.slice(opened, opened + filters.perClick);
+	batch.forEach(function (s) { window.open(chartUrl(s.symbol), "_blank"); openedNames.push(s.symbol); });
+	opened += batch.length;
+	$("openedSoFar").innerHTML = "<b>Opened so far:</b> " + openedNames.join(", ");
+	var left = list.length - opened;
+	setStatus((left > 0 ? "Opened <b>" + opened + " of " + list.length + "</b> (" + left + " left). Next up: <b>#" + (opened + 1) + " " +
+		escHtml(list[opened].symbol) + "</b>. Click <b>Open charts</b> for the next " + Math.min(filters.perClick, left) + "."
+		: "<b>All done:</b> opened all " + list.length + " charts.") +
+		(batch.length > 1 ? "<br><small>Only one tab opened? Allow pop-ups for this page in Chrome, then click Start Over.</small>" : ""));
+	updateProgress();
+});
+
+// ---------------------------------------------------------------------------
+// Status line
+// ---------------------------------------------------------------------------
+var statusBase = "";
+function setStatus(html) { $("statusMsg").innerHTML = html; }
+
+function todayIso() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function niceDate(iso) {
+	var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+	return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : iso;
+}
+
+function useList(parsed, kind, info) {
+	allStocks = parsed.stocks;
+	source = { kind: kind };
+	resetOpening();
+	renderTable();
+	var n = passing().length;
+	statusBase = allStocks.length + " Nasdaq 52-week highs loaded, <b>" + n + "</b> pass your filters." +
+		(n ? " Click <b>Open charts</b>." : "");
+	if (kind === "paste") statusBase = allStocks.length + " pasted tickers ready. Click <b>Open charts</b>.";
+	setStatus(statusBase);
+	$("fileInfo").innerHTML = info || "";
+}
+
+// ---------------------------------------------------------------------------
+// Getting the newest Barchart file from Downloads (through us_server.py)
+// ---------------------------------------------------------------------------
+var serverMtime = null, serverOk = null, waitingForNew = false;
+
+function fileInfoHtml(r, asOf) {
+	var old = r.date !== todayIso();
+	return "File: <b>" + escHtml(r.name) + "</b>" + (asOf ? " &middot; Barchart data as of " + escHtml(asOf) : "") +
+		(old ? ' &middot; <span style="color:#b26a00;">this list is from ' + escHtml(niceDate(r.date)) +
+			". After the next US close, click <b>Get today's Nasdaq 52W highs</b> for a new one.</span>" : "");
+}
+
+function checkServer(manual) {
+	return fetch("/barchart/latest?t=" + Date.now(), { cache: "no-store" }).then(function (resp) {
+		if (!resp.ok) throw new Error("HTTP " + resp.status);
+		return resp.json();
+	}).then(function (r) {
+		serverOk = true;
+		if (!r.ok) { setStatus('<span style="color:#b00;">' + escHtml(r.error) + "</span>"); return; }
+		if (!r.found) {
+			if (source.kind === "none") setStatus("No Barchart file in your Downloads folder yet. Click <b>Get today's Nasdaq 52W highs</b>, then <b>Download</b> on Barchart's page.");
+			return;
+		}
+		if (r.mtime === serverMtime) return;
+		var isNew = serverMtime !== null || waitingForNew;
+		serverMtime = r.mtime;
+		if (source.kind === "paste" || source.kind === "upload") {
+			if (isNew) $("fileInfo").innerHTML = "A new Barchart file is in Downloads (" + escHtml(r.name) + "): click <b>Back to the Barchart file</b> to use it.";
+			return;
+		}
+		var parsed;
+		try { parsed = readBarchart(r.csv); } catch (e) { setStatus('<span style="color:#b00;">Could not read ' + escHtml(r.name) + ": " + escHtml(e.message) + "</span>"); return; }
+		useList(parsed, "file", fileInfoHtml(r, parsed.asOf));
+		if (isNew) {
+			waitingForNew = false;
+			setStatus("&#10003; New file picked up. " + statusBase);
+			try { window.focus(); } catch (e) {}
+		}
+	}).catch(function () {
+		if (serverOk !== false) {
+			serverOk = false;
+			if (source.kind === "none") setStatus("This page is not opened through <b>us_server.py</b>, so it cannot read your Downloads folder by itself. " +
+				"Start it with <b>Start_US_tool.command</b> (or <code>python3 us_server.py</code>), or choose the CSV under <i>Other ways to load a list</i>.");
+		}
+	});
+}
+
+$("backToFile").addEventListener("click", function () { source = { kind: "none" }; serverMtime = null; checkServer(true); });
+
+$("get52w").addEventListener("click", function () {
+	window.open(BARCHART_PAGE, "_blank", "noopener");
+	waitingForNew = true;
+	setStatus("On Barchart's page, click <b>Download</b> (sign in first if it asks; free accounts get 1 download a day). " +
+		(serverOk ? "This page picks up the file from Downloads by itself within a few seconds." :
+			"Then choose the file under <i>Other ways to load a list</i>."));
+});
+
+$("csvFile").addEventListener("change", function () {
+	var f = this.files && this.files[0];
+	if (!f) return;
+	var rd = new FileReader();
+	rd.onload = function () {
+		try {
+			var parsed = readBarchart(String(rd.result));
+			useList(parsed, "upload", "File: <b>" + escHtml(f.name) + "</b>" + (parsed.asOf ? " &middot; Barchart data as of " + escHtml(parsed.asOf) : ""));
+		} catch (e) { setStatus('<span style="color:#b00;">Could not read ' + escHtml(f.name) + ": " + escHtml(e.message) + "</span>"); }
+	};
+	rd.readAsText(f);
+});
+
+$("usePaste").addEventListener("click", function () {
+	var syms = $("pasteBox").value.split(/[\s,]+/).map(function (s) { return s.replace(/"/g, "").trim().toUpperCase(); })
+		.filter(function (s, i, a) { return /^[A-Z0-9.\-]{1,12}$/.test(s) && a.indexOf(s) === i; });
+	if (!syms.length) { setStatus("No tickers found in the box."); return; }
+	if (sortKey !== "symbol") { sortKey = "symbol"; sortDir = 1; }
+	useList({ stocks: syms.map(function (s) { return { symbol: s, name: "", price: null, pct: null, vol: null, newHighs: null, below: null, aboveLow: null }; }) },
+		"paste", "Pasted list (filters do not apply: there is no price or volume data).");
+});
+
+setInterval(function () { if (serverOk !== false && !document.hidden) checkServer(); }, POLL_MS);
+window.addEventListener("focus", function () { if (serverOk !== false) checkServer(); });
+
+// ---------------------------------------------------------------------------
+// My US lists (Google Sheet, "US Lists" tab)
+// ---------------------------------------------------------------------------
+var listsItems = [], listsLastLoad = 0;
+var sheetIsUs = false; // true once the Sheet has answered as the US-capable script
+var OLD_SCRIPT_MSG = "Your Google Sheet is running the older script, which only knows your India lists. " +
+	"Update it (see Setup below: paste the new StockListsSheet.gs, then Deploy \u2192 Manage deployments \u2192 \u270E \u2192 New version). " +
+	"Until then this page shows and saves nothing, so US stocks can't end up in your India lists.";
+var listsStatus = $("listsStatus");
+function getListsApi() { return load(LISTS_API_KEY) || ""; }
+function listsCall(params) {
+	var api = getListsApi();
+	if (!api) return Promise.reject(new Error("Google Sheet is not set up yet"));
+	params.market = "us";
+	// Never send a change until the Sheet has shown it is the US-capable script:
+	// the older script ignores market=us and would change the India lists
+	if (params.action !== "list" && !sheetIsUs) return Promise.reject(new Error(OLD_SCRIPT_MSG));
+	return fetch(api + "?" + new URLSearchParams(params)).then(function (r) { return r.json(); }).then(function (r) {
+		if (r.market !== "us") { sheetIsUs = false; listsItems = []; throw new Error(OLD_SCRIPT_MSG); }
+		sheetIsUs = true;
+		if (!r.ok) throw new Error(r.error || "Unknown error");
+		return r;
+	});
+}
+function shortDate(s) {
+	var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || "");
+	if (!m) return s || "";
+	return parseInt(m[3], 10) + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][parseInt(m[2], 10) - 1];
+}
+// Under $2B: amber · $2B–10B: green · above $10B: blue
+function formatMcapB(b) {
+	if (b < 1) return "$" + Math.round(b * 1000) + "M";
+	if (b < 1000) return "$" + (b < 100 ? b.toFixed(1).replace(/\.0$/, "") : Math.round(b)) + "B";
+	return "$" + (b / 1000).toFixed(2).replace(/0$/, "").replace(/\.0$/, "") + "T";
+}
+function mcapTag(i) {
+	var b = Number(i.mcapB);
+	if (!(b > 0)) return "";
+	var colour = b < 2 ? "#b26a00" : b <= 10 ? "#2e7d32" : "#1565c0";
+	var size = b < 2 ? "small cap (under $2B)" : b <= 10 ? "mid cap ($2B–10B)" : "large cap (above $10B)";
+	return ' <span title="Market cap ' + escHtml(formatMcapB(b)) + ", " + size + ' (from Google Finance)" style="color:' + colour + ';font-size:90%;font-weight:bold;">' + escHtml(formatMcapB(b)) + "</span>";
+}
+function renderLists() {
+	$("listsColumns").innerHTML = LIST_STAGES.map(function (st) {
+		var items = listsItems.filter(function (i) { return i.stage === st.id; });
+		var rows = items.map(function (i) {
+			var sym = escHtml(i.symbol);
+			var dates = "Added " + shortDate(i.added) + (i.stageSince && i.stageSince !== i.added ? ", in this stage since " + shortDate(i.stageSince) : "");
+			return '<div style="border-top:1px solid #e4e8f0;padding:5px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+				'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
+				'<a href="' + chartUrl(i.symbol) + '" target="_blank" rel="noopener" title="' + escHtml(dates) + '" style="font-weight:bold;">' + sym + "</a>" + mcapTag(i) + "</span>" +
+				'<span style="white-space:nowrap;flex-shrink:0;">' +
+				'<a href="' + finvizUrl(i.symbol) + '" target="_blank" rel="noopener" title="Fundamentals on Finviz" style="text-decoration:none;margin-right:4px;">&#128202;</a>' +
+				'<select data-move="' + sym + '" style="font-size:12px;"><option value="">Move to…</option>' +
+				LIST_STAGES.filter(function (o) { return o.id !== st.id; }).map(function (o) { return '<option value="' + o.id + '">' + o.label + "</option>"; }).join("") +
+				"</select> " +
+				'<button type="button" data-remove="' + sym + '" title="Remove ' + sym + '" style="font-size:12px;color:#b00;">&times;</button>' +
+				"</span></div>";
+		}).join("");
+		return '<div style="flex:1 1 300px;background:#f6f9ff;border:1px solid #c9d6ee;border-radius:6px;padding:8px 10px;">' +
+			'<div style="margin-bottom:4px;"><b>' + st.label + "</b> (" + items.length + ")" +
+			(items.length ? ' <button type="button" data-open="' + st.id + '" style="float:right;font-size:12px;">Open charts</button>' : "") +
+			"</div>" + (rows || '<div style="color:#888;font-size:90%;padding:4px 0;">No stocks yet.</div>') + "</div>";
+	}).join("");
+}
+function loadLists() {
+	if (!getListsApi()) { listsStatus.innerHTML = "Not set up yet: open <b>Setup</b> below."; renderLists(); return Promise.resolve(); }
+	listsStatus.innerHTML = "Loading…";
+	return listsCall({ action: "list" }).then(function (r) {
+		listsItems = r.items || [];
+		listsLastLoad = Date.now();
+		listsStatus.innerHTML = listsItems.length + (listsItems.length === 1 ? " stock" : " stocks") + " in your US lists (updated " +
+			new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ")";
+		renderLists();
+		renderTable();
+	}).catch(function (e) {
+		listsStatus.innerHTML = '<span style="color:#b00;">Could not load your lists: ' + escHtml(e.message) + "</span>";
+		renderLists();
+		renderTable();
+	});
+}
+function addOrMove(sym, stage, verb) {
+	var label = LIST_STAGES.find(function (o) { return o.id === stage; }).label;
+	listsStatus.innerHTML = verb + " " + escHtml(sym) + "…";
+	return listsCall({ action: "add", symbol: sym, stage: stage }).then(function () {
+		return loadLists().then(function () { listsStatus.innerHTML = "&#10003; " + escHtml(sym) + " is in <b>" + label + "</b>. " + listsStatus.innerHTML; });
+	}).catch(function (err) { listsStatus.innerHTML = '<span style="color:#b00;">Could not save ' + escHtml(sym) + ": " + escHtml(err.message) + "</span>"; });
+}
+$("hiTable").addEventListener("change", function (e) {
+	var sym = e.target.getAttribute("data-add");
+	if (sym && e.target.value) addOrMove(sym, e.target.value, "Saving");
+});
+$("listsColumns").addEventListener("change", function (e) {
+	var sym = e.target.getAttribute("data-move");
+	if (sym && e.target.value) addOrMove(sym, e.target.value, "Moving");
+});
+$("listsColumns").addEventListener("click", function (e) {
+	var sym = e.target.getAttribute("data-remove");
+	if (sym) {
+		if (!confirm("Remove " + sym + " from your US lists?")) return;
+		listsStatus.innerHTML = "Removing " + escHtml(sym) + "…";
+		listsCall({ action: "remove", symbol: sym }).then(loadLists).catch(function (err) {
+			listsStatus.innerHTML = '<span style="color:#b00;">Could not remove ' + escHtml(sym) + ": " + escHtml(err.message) + "</span>";
+		});
+		return;
+	}
+	var stage = e.target.getAttribute("data-open");
+	if (stage) {
+		var syms = listsItems.filter(function (i) { return i.stage === stage; }).map(function (i) { return i.symbol; });
+		syms.forEach(function (s) { window.open(chartUrl(s), "_blank"); });
+		if (syms.length > 1) listsStatus.innerHTML = "Opened " + syms.length + " charts. Only one tab? Allow pop-ups for this page in Chrome.";
+	}
+});
+$("listsRefresh").addEventListener("click", loadLists);
+window.addEventListener("focus", function () { if (getListsApi() && Date.now() - listsLastLoad > 5000) loadLists(); });
+
+$("listsApiUrl").value = getListsApi();
+$("listsApiSave").addEventListener("click", function () {
+	var url = $("listsApiUrl").value.trim();
+	if (url && !/^https:\/\/script\.google\.com\/macros\/s\/[^\/]+\/exec$/.test(url)) {
+		listsStatus.innerHTML = '<span style="color:#b00;">That does not look like a web app URL (it should start with https://script.google.com/macros/s/ and end with /exec).</span>';
+		return;
+	}
+	store(LISTS_API_KEY, url || null);
+	loadLists().then(function () { if (url && listsItems) $("listsSetup").open = false; });
+});
+
+// ---------------------------------------------------------------------------
+renderTable();
+checkServer();
+loadLists();
+</script>
+</body>
+</html>
