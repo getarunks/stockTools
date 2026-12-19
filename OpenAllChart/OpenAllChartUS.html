@@ -228,6 +228,7 @@ function openList() { return filters.showAll ? passing().concat(filteredOut()) :
 
 var COLUMNS = [
 	{ key: "symbol", label: "Symbol", l: true }, { key: "name", label: "Name", l: true },
+	{ key: "mcapB", label: "Mkt cap", tip: "Market cap from Google Finance, through your Google Sheet. Amber: under $2B, green: $2B–10B, blue: above $10B" },
 	{ key: "price", label: "Price" }, { key: "pct", label: "% chg" }, { key: "vol", label: "Volume" },
 	{ key: "newHighs", label: "New highs", tip: "How many new 52-week highs it has made (Barchart's 52W #Hi): a high number means it keeps making new highs" },
 	{ key: "below", label: "% below high" }, { key: "aboveLow", label: "% above low" }
@@ -240,6 +241,7 @@ function fmtVol(v) {
 }
 function cell(s, k) {
 	var v = s[k];
+	if (k === "mcapB") return mcapCell(s);
 	if (v === null || v === undefined) return "";
 	if (k === "price") return "$" + v.toFixed(2);
 	if (k === "pct") return (v > 0 ? "+" : "") + v.toFixed(2) + "%";
@@ -251,28 +253,30 @@ function cell(s, k) {
 
 function renderTable() {
 	var noData = source.kind === "paste";
-	var cols = noData ? COLUMNS.slice(0, 1) : COLUMNS;
+	var cols = noData ? COLUMNS.filter(function (c) { return c.key === "symbol" || c.key === "mcapB"; }) : COLUMNS;
 	$("hiTable").tHead.innerHTML = "<tr><th>#</th>" + cols.map(function (c) {
 		var arrow = c.key === sortKey ? (sortDir > 0 ? " &#9650;" : " &#9660;") : "";
-		return '<th data-sort="' + c.key + '"' + (c.l ? ' class="l"' : "") + (c.tip ? ' title="' + escHtml(c.tip) + '"' : "") + ">" + c.label + arrow + "</th>";
-	}).join("") + '<th class="l">Add to list</th><th></th></tr>';
+		return '<th data-sort="' + c.key + '"' + (c.l ? ' class="l"' : "") + (c.tip ? ' title="' + escHtml(c.tip) + '"' : "") + ">" + c.label + arrow + "</th>" +
+			(c.key === "symbol" ? '<th class="l">Add to list</th>' : "");   // right next to the symbol, so it can't be picked on the wrong row
+	}).join("") + "<th></th></tr>";
 	var pass = passing(), out = filteredOut();
 	var rowsHtml = function (list, isOut, startN) {
 		return list.map(function (s, i) {
 			var inList = listsItems.find(function (x) { return x.symbol === s.symbol; });
 			var stage = inList ? LIST_STAGES.find(function (o) { return o.id === inList.stage; }) : null;
 			var sym = escHtml(s.symbol);
+			var addCell = '<td class="l"><select data-add="' + sym + '" title="' + (stage ? "Move " : "Add ") + sym + ' to a list" style="font-size:12px;"><option value="">' +
+				(stage ? "Move " : "Add ") + sym + " to…</option>" +
+				LIST_STAGES.filter(function (o) { return !stage || o.id !== stage.id; }).map(function (o) { return '<option value="' + o.id + '">' + o.label + "</option>"; }).join("") +
+				"</select></td>";
 			return "<tr" + (isOut ? ' class="out" title="Filtered out: ' + escHtml(failReason(s)) + '"' : "") + ">" +
 				"<td>" + (startN + i) + "</td>" +
 				cols.map(function (c) {
 					if (c.key === "symbol") return '<td class="l"><a href="' + chartUrl(s.symbol) + '" target="_blank" rel="noopener" style="font-weight:bold;">' + sym + "</a>" +
-						(stage ? ' <span class="tag" title="In your ' + stage.label + ' list">' + stage.label + "</span>" : "") + "</td>";
+						(stage ? ' <span class="tag" title="In your ' + stage.label + ' list">' + stage.label + "</span>" : "") + "</td>" + addCell;
 					if (c.key === "name") return '<td class="l name" title="' + escHtml(s.name || "") + '">' + escHtml(s.name || "") + "</td>";
 					return "<td>" + cell(s, c.key) + "</td>";
 				}).join("") +
-				'<td class="l"><select data-add="' + sym + '" style="font-size:12px;"><option value="">' + (stage ? "Move to…" : "Add to…") + "</option>" +
-				LIST_STAGES.filter(function (o) { return !stage || o.id !== stage.id; }).map(function (o) { return '<option value="' + o.id + '">' + o.label + "</option>"; }).join("") +
-				"</select></td>" +
 				'<td><a href="' + finvizUrl(s.symbol) + '" target="_blank" rel="noopener" title="Fundamentals on Finviz" style="text-decoration:none;">&#128202;</a></td></tr>';
 		}).join("");
 	};
@@ -361,7 +365,9 @@ function useList(parsed, kind, info) {
 	allStocks = parsed.stocks;
 	source = { kind: kind };
 	resetOpening();
+	allStocks.forEach(function (s) { if (s.symbol in mcapCache) s.mcapB = mcapCache[s.symbol]; });
 	renderTable();
+	loadTableMcaps();
 	var n = passing().length;
 	statusBase = allStocks.length + " Nasdaq 52-week highs loaded, <b>" + n + "</b> pass your filters." +
 		(n ? " Click <b>Open charts</b>." : "");
@@ -468,7 +474,7 @@ function listsCall(params) {
 	params.market = "us";
 	// Never send a change until the Sheet has shown it is the US-capable script:
 	// the older script ignores market=us and would change the India lists
-	if (params.action !== "list" && !sheetIsUs) return Promise.reject(new Error(OLD_SCRIPT_MSG));
+	if (params.action !== "list" && params.action !== "mcaps" && !sheetIsUs) return Promise.reject(new Error(OLD_SCRIPT_MSG));
 	return fetch(api + "?" + new URLSearchParams(params)).then(function (r) { return r.json(); }).then(function (r) {
 		if (r.market !== "us") { sheetIsUs = false; listsItems = []; throw new Error(OLD_SCRIPT_MSG); }
 		sheetIsUs = true;
@@ -527,6 +533,7 @@ function loadLists() {
 			new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ")";
 		renderLists();
 		renderTable();
+		loadTableMcaps();
 	}).catch(function (e) {
 		listsStatus.innerHTML = '<span style="color:#b00;">Could not load your lists: ' + escHtml(e.message) + "</span>";
 		renderLists();
@@ -578,6 +585,44 @@ $("listsApiSave").addEventListener("click", function () {
 	store(LISTS_API_KEY, url || null);
 	loadLists().then(function () { if (url && listsItems) $("listsSetup").open = false; });
 });
+
+// ---------------------------------------------------------------------------
+// Market caps for the 52-week-highs table (Google Finance, through the Sheet)
+// ---------------------------------------------------------------------------
+var mcapCache = {};        // symbol -> billions, or null when Google has none
+var mcapState = "";        // "", "loading", or an error message
+function mcapCell(s) {
+	if (s.mcapB > 0) {
+		var b = s.mcapB, colour = b < 2 ? "#b26a00" : b <= 10 ? "#2e7d32" : "#1565c0";
+		return '<span style="color:' + colour + ';font-weight:bold;">' + escHtml(formatMcapB(b)) + "</span>";
+	}
+	if (s.mcapB === null) return '<span title="Google Finance has no market cap for this ticker" style="color:#aaa;">–</span>';
+	return mcapState === "loading" ? '<span style="color:#aaa;">…</span>' : "";
+}
+function loadTableMcaps() {
+	if (!getListsApi() || mcapState === "loading") return;
+	var need = allStocks.filter(function (s) { return !(s.symbol in mcapCache); }).map(function (s) { return s.symbol; });
+	if (!need.length) return;
+	mcapState = "loading";
+	renderTable();
+	$("tableNote").innerHTML += ' <span style="color:#0b3d91;">Getting market caps from your Google Sheet (the first time can take about 20 seconds)…</span>';
+	var failed = false;
+	listsCall({ action: "mcaps", symbols: need.join(",") }).then(function (r) {
+		var m = r.mcaps || {};
+		need.forEach(function (sym) { mcapCache[sym] = (sym in m) ? m[sym] : null; });
+		mcapState = "";
+	}).catch(function (e) {
+		mcapState = "";
+		failed = true;
+		need.forEach(function (sym) { delete mcapCache[sym]; });
+		setTimeout(function () { $("tableNote").innerHTML += ' <span style="color:#b00;">Market caps: ' + escHtml(e.message) + "</span>"; }, 0);
+	}).then(function () {
+		allStocks.forEach(function (s) { if (s.symbol in mcapCache) s.mcapB = mcapCache[s.symbol]; });
+		renderTable();
+		// The list may have changed while we waited
+		if (!failed && allStocks.some(function (s) { return !(s.symbol in mcapCache); })) setTimeout(loadTableMcaps, 0);
+	});
+}
 
 // ---------------------------------------------------------------------------
 renderTable();

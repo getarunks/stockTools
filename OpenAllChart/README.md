@@ -374,7 +374,7 @@ Unlike the India page, the US page runs **on your own Mac** rather than on GitHu
 1. After the US market closes, click **1. Get today's Nasdaq 52W highs**. Barchart's page opens; click **Download** there. A free Barchart account allows **one download a day**.
 2. Chrome saves the file to Downloads as `nasdaq-52-week-new-highs-MM-DD-YYYY.csv`. The page notices it within about 10 seconds and loads it. You don't need to choose the file.
 3. Use the **filters** to drop stocks you would not trade. The defaults are price at least **$10**, volume at least **300,000** shares, and at most **5%** below the 52-week high. Your filter settings are remembered.
-4. Sort by clicking a column heading. **New highs** is how many new 52-week highs the stock has made recently, so a high number means it keeps making them.
+4. **Mkt cap** is filled in from your Google Sheet a few seconds after the list loads (the first time, about 20 seconds). It uses the same size colours as My US lists. A dash means Google Finance has no figure for that ticker. Sort by clicking a column heading. **New highs** is how many new 52-week highs the stock has made recently, so a high number means it keeps making them.
 5. Click **2. Open charts** to open the passing stocks in batches (**Per click**), in the table's order.
 6. Use **Add to…** on a row to put a stock in one of your US lists. Stocks already in a list show their stage next to the symbol.
 
@@ -403,6 +403,10 @@ When you add a stock, the Sheet script puts a `GOOGLEFINANCE(symbol, "marketcap"
 | above $10B (large cap) | blue |
 
 A newly added stock may show no market cap for a minute, until Google fills in the formula. If a ticker is not on Google Finance, it shows none.
+
+### Market caps in the 52-week-highs table
+
+Barchart's free download has no market cap column. Instead, the page sends the list's symbols to your Sheet, which keeps a `GOOGLEFINANCE` formula for each one in a third tab, **US Market caps**, and sends the figures back. Symbols nobody has asked about for 60 days are removed from that tab, so it stays small. Without the Sheet set up, the column stays empty.
 
 ### Updating the Sheet script for US lists
 

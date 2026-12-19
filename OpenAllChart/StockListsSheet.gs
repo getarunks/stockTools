@@ -15,6 +15,9 @@
  * US stocks (OpenAllChartUS.html) go in their own tab, "US Lists", with the columns
  *   Symbol | Stage | Added | Stage since | Market cap ($B)
  * The market cap there is a GOOGLEFINANCE formula, so Google keeps it up to date.
+ * The US page also asks for the market caps of a whole 52-week-highs list (action=mcaps).
+ * Those come from GOOGLEFINANCE formulas kept in a third tab, "US Market caps", which
+ * works as a cache: a symbol not asked for in 60 days is removed from it.
  * The US page sends market=us with every call; without it you get the India lists.
  *
  * After changing this code: Deploy > Manage deployments > edit (pencil) >
@@ -79,6 +82,8 @@ function doUsAction_(p) {
         return withLock_(function () { return usUpsert_(p.symbol, p.stage); });
       case 'remove':
         return withLock_(function () { return usRemove_(p.symbol); });
+      case 'mcaps':   // symbols = comma-separated list; answers { mcaps: { SYM: billions or null } }
+        return withLock_(function () { return usMcaps_(String(p.symbols || '').split(',')); });
       default:
         return { ok: false, error: 'Unknown action' };
     }
@@ -250,4 +255,71 @@ function withLock_(fn) {
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try { return fn(); } finally { lock.releaseLock(); }
+}
+
+// ---- Market caps for any list of US symbols (the 52-week-highs table) ----
+var US_MCAP_SHEET = 'US Market caps';
+var US_MCAP_HEADERS = ['Symbol', 'Market cap ($B)', 'Last asked'];
+var US_MCAP_KEEP_DAYS = 60;
+
+function usMcapSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(US_MCAP_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(US_MCAP_SHEET);
+    sh.setFrozenRows(1);
+    sh.getRange('A:A').setNumberFormat('@');
+    sh.getRange('C:C').setNumberFormat('@');
+    sh.getRange(1, 1, 1, 3).setValues([US_MCAP_HEADERS]).setFontWeight('bold');
+  }
+  return sh;
+}
+
+function usMcaps_(symbols) {
+  var syms = [];
+  symbols.forEach(function (x) {
+    try { var c = cleanSymbol_(x); if (syms.indexOf(c) < 0) syms.push(c); } catch (e) {}
+  });
+  if (syms.length > 400) throw new Error('Too many symbols (at most 400)');
+  var sh = usMcapSheet_();
+  var today = Utilities.formatDate(new Date(), TIME_ZONE, 'yyyy-MM-dd');
+
+  // Remove symbols nobody asked for in a while, so the tab stays small
+  var n = sh.getLastRow() - 1;
+  if (n > 0) {
+    var cutoff = Utilities.formatDate(new Date(Date.now() - US_MCAP_KEEP_DAYS * 86400000), TIME_ZONE, 'yyyy-MM-dd');
+    var asked = sh.getRange(2, 3, n, 1).getDisplayValues();
+    for (var i = asked.length - 1; i >= 0; i--) if (asked[i][0] && asked[i][0] < cutoff) sh.deleteRow(i + 2);
+  }
+
+  // Find or add a row (with its formula) for each symbol
+  n = sh.getLastRow() - 1;
+  var col = n > 0 ? sh.getRange(2, 1, n, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
+  var rowOf = {};
+  col.forEach(function (s, i) { rowOf[s] = i + 2; });
+  var added = syms.filter(function (s) { return !rowOf[s]; });
+  if (added.length) {
+    var first = sh.getLastRow() + 1;
+    sh.getRange(first, 1, added.length, 1).setValues(added.map(function (s) { return [s]; }));
+    sh.getRange(first, 2, added.length, 1).setFormulaR1C1(US_MCAP_FORMULA);
+    added.forEach(function (s, i) { rowOf[s] = first + i; });
+  }
+  syms.forEach(function (s) { sh.getRange(rowOf[s], 3).setValue(today); });
+  SpreadsheetApp.flush();
+
+  // New formulas take a moment: wait (up to ~20 s) until Google has filled them in
+  var last = sh.getLastRow();
+  var vals = [];
+  for (var t = 0; t < 14; t++) {
+    vals = sh.getRange(1, 2, last, 1).getValues();
+    var pending = syms.some(function (s) { var v = vals[rowOf[s] - 1][0]; return typeof v === 'string' && v !== ''; });
+    if (!pending) break;
+    Utilities.sleep(1500);
+  }
+  var out = {};
+  syms.forEach(function (s) {
+    var v = vals[rowOf[s] - 1][0];
+    out[s] = (typeof v === 'number' && isFinite(v) && v > 0) ? Math.round(v * 1000) / 1000 : null;
+  });
+  return { ok: true, mcaps: out };
 }
